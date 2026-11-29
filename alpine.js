@@ -114,7 +114,7 @@
   var PRODUCTS = {
     'midnight-black-twin': { name: 'Midnight Black Twin Set', price: 89, image: 'Product Photos/opt/twin-set-midnight-black-320.jpg', colour: 'midnight-black' },
     'contrast-white-twin': { name: 'Contrast White Twin Set', price: 89, image: 'Product Photos/opt/twin-set-contrast-white-320.jpg', colour: 'contrast-white' },
-    'rear-seat-cover': { name: 'Rear Seat Cover', price: 99, image: 'Product Photos/opt/rp-rear-urus-bench-320.jpg', colour: 'rear-seat', preorder: 'end of December' },
+    'rear-seat-cover': { name: 'Rear Seat Cover', price: 99, image: 'Product Photos/opt/rear-pro-studio-320.jpg', colour: 'rear-seat', preorder: 'end of December' },
     'midnight-black': { name: 'Midnight Black', price: 69, image: 'Product Photos/opt/img7-320.jpg', colour: 'midnight-black' },
     'contrast-white': { name: 'Contrast White', price: 69, image: 'Product Photos/opt/img1-320.jpg', colour: 'contrast-white' }
   };
@@ -235,13 +235,18 @@
   })();
 
   /* ───────────── 2c. Quick-add buttons in every block ───────────── */
-  function qaLabel(id) { var p = PRODUCTS[id]; var pre = isPreorder(p.colour); return (pre ? 'Pre-order' : 'Add') + ' ' + (/-twin$/.test(id) ? 'Twin Set' : 'single') + ' · $' + p.price; }
+  function qaLabel(id, named) {
+    var p = PRODUCTS[id]; var pre = isPreorder(p.colour);
+    // side-by-side buttons for both colours must say which colour each one adds
+    if (named) return (pre ? 'Pre-order ' : '') + (/white/.test(id) ? 'Contrast White' : 'Midnight Black') + ' · $' + p.price;
+    return (pre ? 'Pre-order' : 'Add') + ' ' + (/-twin$/.test(id) ? 'Twin Set' : 'single') + ' · $' + p.price;
+  }
   function qaButton(id, cls) {
-    var b = document.createElement('button'); b.type = 'button'; b.className = 'qa-btn ' + (cls || ''); b.setAttribute('data-add', id); b.textContent = qaLabel(id);
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'qa-btn ' + (cls || ''); b.setAttribute('data-add', id); var named = /qa-primary|qa-ghost/.test(cls || ''); if (named) b.setAttribute('data-named', '1'); b.textContent = qaLabel(id, named);
     b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); window.alpineAdd(id, 1, cls || 'qa'); });
     return b;
   }
-  function relabelQa() { $$('.qa-btn[data-add]').forEach(function (b) { b.textContent = qaLabel(b.getAttribute('data-add')); }); }
+  function relabelQa() { $$('.qa-btn[data-add]').forEach(function (b) { b.textContent = qaLabel(b.getAttribute('data-add'), b.hasAttribute('data-named')); }); }
   function injectQuickAdd() {
     // homepage and collection tiles
     $$('a.range-tile, a.product-tile').forEach(function (a) {
