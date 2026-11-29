@@ -114,7 +114,7 @@
   var PRODUCTS = {
     'midnight-black-twin': { name: 'Midnight Black Twin Set', price: 89, image: 'Product Photos/opt/twin-set-midnight-black-320.jpg', colour: 'midnight-black' },
     'contrast-white-twin': { name: 'Contrast White Twin Set', price: 89, image: 'Product Photos/opt/twin-set-contrast-white-320.jpg', colour: 'contrast-white' },
-    'rear-seat-cover': { name: 'Rear Seat Cover', price: 99, image: 'Product Photos/opt/rear-pro-studio-320.jpg', colour: 'rear-seat', preorder: 'end of December' },
+    'rear-seat-cover': { name: 'Rear Seat Cover', price: 99, image: 'Product Photos/opt/rear-pro-studio2-320.jpg', colour: 'rear-seat', preorder: 'end of December' },
     'midnight-black': { name: 'Midnight Black', price: 69, image: 'Product Photos/opt/img7-320.jpg', colour: 'midnight-black' },
     'contrast-white': { name: 'Contrast White', price: 69, image: 'Product Photos/opt/img1-320.jpg', colour: 'contrast-white' }
   };
