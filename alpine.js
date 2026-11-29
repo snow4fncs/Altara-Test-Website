@@ -114,7 +114,7 @@
   var PRODUCTS = {
     'midnight-black-twin': { name: 'Midnight Black Twin Set', price: 89, image: 'Product Photos/opt/twin-set-midnight-black-320.jpg', colour: 'midnight-black' },
     'contrast-white-twin': { name: 'Contrast White Twin Set', price: 89, image: 'Product Photos/opt/twin-set-contrast-white-320.jpg', colour: 'contrast-white' },
-    'rear-seat-cover': { name: 'Rear Seat Cover', price: 99, image: 'Product Photos/opt/rear-studio-320.jpg', colour: 'rear-seat', preorder: 'end of December' },
+    'rear-seat-cover': { name: 'Rear Seat Cover', price: 99, image: 'Product Photos/opt/rp-rear-urus-bench-320.jpg', colour: 'rear-seat', preorder: 'end of December' },
     'midnight-black': { name: 'Midnight Black', price: 69, image: 'Product Photos/opt/img7-320.jpg', colour: 'midnight-black' },
     'contrast-white': { name: 'Contrast White', price: 69, image: 'Product Photos/opt/img1-320.jpg', colour: 'contrast-white' }
   };
@@ -305,48 +305,62 @@
     if (sub) sub.textContent = wd(from) + (mo(from) !== mo(to) ? ' ' + mo(from) : '') + ' – ' + wd(to) + ' ' + mo(to);
   }
 
-  /* ───────────── 6. Desktop product gallery: full-resolution portrait photos in the grid, pre-order marks on the first cell ───────────── */
+  /* ───────────── 6. Product gallery, Gymshark-style (29 Nov 2026) ─────────────
+     Every photo is a full panel (alpine.css "Product gallery, Gymshark-style"). Desktop: a two-column grid and the
+     buy column rides along. Phones and tablets: a swipe carousel with a slim progress bar. Pre-order and sold-out
+     marks, which the page scripts put on the (now hidden) large photo, are copied onto the first panel. */
   (function () {
-    var thumbs = $$('.ph-thumb'); if (!thumbs.length) return;
+    var track = $('.ph-thumbs'), thumbs = $$('.ph-thumb'); if (!track || !thumbs.length) return;
     var wide = window.matchMedia('(min-width: 1101px)');
-    function upgrade() {
-      if (!wide.matches) return;
-      thumbs.forEach(function (t) {
-        $$('source', t).forEach(function (src) { src.remove(); });
-        var img = $('img', t); if (!img || img.dataset.full) return;
-        var full = (img.getAttribute('src') || '').replace(/-320\.jpg$/, '-1200.jpg'); img.dataset.full = '1';
-        if (full !== img.getAttribute('src')) { img.src = full; img.removeAttribute('srcset'); }
-        img.loading = 'eager';
+    // marks
+    var area = $('.ph-image-area'), first = thumbs[0];
+    function marks() {
+      if (!area) return;
+      ['.pre-ribbon-wrap', '.pre-band', '.ph-soldout'].forEach(function (sel) {
+        var src = $(sel, area); if (!src || $(sel, first)) return;
+        var c = src.cloneNode(true); c.removeAttribute('style'); first.appendChild(c);
       });
     }
-    function marks() {
-      if (!wide.matches) return;   // the clones belong to the desktop grid only; on phones the first thumbnail is 72px tall
-      var area = $('.ph-image-area'), first = thumbs[0]; if (!area || !first || $('.pre-ribbon-wrap', first)) return;
-      var rw = $('.pre-ribbon-wrap', area), bd = $('.pre-band', area); if (!rw) return;
-      var c1 = rw.cloneNode(true); c1.removeAttribute('style'); first.appendChild(c1);
-      if (bd) { var c2 = bd.cloneNode(true); c2.removeAttribute('style'); first.appendChild(c2); }
+    marks(); if (area) new MutationObserver(marks).observe(area, { childList: true });
+    // progress bar under the carousel
+    if (thumbs.length > 1) {
+      var prog = document.createElement('div'); prog.className = 'ph-prog'; prog.setAttribute('aria-hidden', 'true');
+      prog.innerHTML = thumbs.map(function () { return '<i></i>'; }).join('');
+      track.insertAdjacentElement('afterend', prog);
+      var bars = $$('i', prog), raf = 0;
+      var paint = function () {
+        raf = 0;
+        var w = thumbs[0].getBoundingClientRect().width + (parseFloat(getComputedStyle(track).columnGap) || 0);
+        var k = w ? Math.round(track.scrollLeft / w) : 0;
+        if (track.scrollLeft + track.clientWidth >= track.scrollWidth - 2) k = thumbs.length - 1;
+        bars.forEach(function (bar, i) { bar.classList.toggle('on', i === k); });
+      };
+      track.addEventListener('scroll', function () { if (!raf) raf = requestAnimationFrame(paint); }, { passive: true });
+      window.addEventListener('resize', paint); paint();
     }
-    upgrade(); marks();
-    var onWide = function () { upgrade(); marks(); };
-    (wide.addEventListener ? wide.addEventListener('change', onWide) : wide.addListener(onWide));
-    var area = $('.ph-image-area'); if (area) new MutationObserver(marks).observe(area, { childList: true });
-    // The grid is shorter than the buy column on laptops, so it rides along: once its last row reaches the bottom of
-    // the window it stays there while the column keeps scrolling, and no blank space ever shows under the photos.
-    var left = $('.ph-left');
-    function ride() {
-      if (!left) return;
-      if (!wide.matches) { left.style.removeProperty('--gal-top'); return; }
+    // desktop: the buy column pins by its top when it fits the window, by its foot when it is taller
+    // whichever column is shorter (photos or buy column) rides along, so no blank space ever shows beside the other
+    var info = $('.ph-info'), left = $('.ph-left');
+    function pin(el, name) {
       var navTop = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--top')) || 104;
-      left.style.setProperty('--gal-top', Math.min(navTop, window.innerHeight - left.offsetHeight) + 'px');
+      var h = el.offsetHeight, vh = window.innerHeight;
+      el.style.setProperty('--' + name + '-top', Math.min(navTop, vh - h) + 'px');
+      el.style.setProperty('--' + name + '-top-hidden', Math.min(64, vh - h) + 'px');
+    }
+    function ride() {
+      if (!info || !left) return;
+      if (!wide.matches) { ['--info-top', '--info-top-hidden', '--gal-top', '--gal-top-hidden'].forEach(function (v) { info.style.removeProperty(v); left.style.removeProperty(v); }); return; }
+      pin(info, 'info'); pin(left, 'gal');
     }
     ride(); window.addEventListener('resize', ride);
-    if (left && window.ResizeObserver) new ResizeObserver(ride).observe(left);
+    (wide.addEventListener ? wide.addEventListener('change', ride) : wide.addListener(ride));
+    if (window.ResizeObserver) { if (info) new ResizeObserver(ride).observe(info); if (left) new ResizeObserver(ride).observe(left); }
   })();
 
   /* ───────────── 6b. Product gallery viewer: click any photo to see it large, then arrow, swipe or scroll to the next ───────────── */
   (function () {
     var thumbs = $$('.ph-thumb'), main = $('.ph-main-img'); if (!thumbs.length) return;
-    var items = thumbs.map(function (t) { var img = $('img', t); var src = (img && img.getAttribute('src')) || ''; return { src: src.replace(/-320\.jpg$/, '-1200.jpg'), alt: (img && img.alt) || 'Altara seat cover' }; });
+    var items = thumbs.map(function (t) { var img = $('img', t); var src = (img && img.getAttribute('src')) || ''; return { src: t.dataset.src || src.replace(/-320\.jpg$/, '-1200.jpg'), alt: (img && img.alt) || 'Altara seat cover' }; });
     var root = document.createElement('div'); root.className = 'pgl'; root.id = 'pgl'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', 'Product photos'); root.hidden = true;
     root.innerHTML = '<button type="button" class="pgl-x" aria-label="Close">&times;</button>' +
       '<button type="button" class="pgl-arrow pgl-prev" aria-label="Previous photo"><svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg></button>' +
@@ -380,7 +394,7 @@
     root.addEventListener('touchend', function (e) { if (tx == null) return; var dx = e.changedTouches[0].clientX - tx; tx = null; if (Math.abs(dx) > 40) step(dx < 0 ? 1 : -1); }, { passive: true });
     // triggers: grid cells on desktop, the large photo on phones (thumbs there keep switching the large photo)
     var wide = window.matchMedia('(min-width: 1101px)');
-    thumbs.forEach(function (t, i) { t.addEventListener('click', function () { if (wide.matches) open(i, t); }); t.setAttribute('aria-label', 'View photo ' + (i + 1) + ' of ' + items.length); });
+    thumbs.forEach(function (t, i) { t.addEventListener('click', function () { open(i, t); }); t.setAttribute('aria-label', 'View photo ' + (i + 1) + ' of ' + items.length); });
     if (main) { main.style.cursor = 'zoom-in'; main.addEventListener('click', function () { var act = thumbs.findIndex(function (t) { return t.classList.contains('active'); }); open(act < 0 ? 0 : act, main); }); }
   })();
 

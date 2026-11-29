@@ -825,3 +825,48 @@ body.alpine.ab-hidden .order-summary { top: 90px; }
 .alpine .cg-note { font-size: 12px; color: rgba(21, 23, 25, 0.5); margin: 18px 0 0; }
 @media (max-width: 768px) { .alpine .cg { padding-left: 16px; padding-right: 16px; } .alpine .cg-grid { grid-template-columns: 1fr 1fr; gap: 6px; } .alpine .cg-grid figure:first-child { grid-column: 1 / -1; aspect-ratio: 4 / 5; } }
 @media (prefers-reduced-motion: reduce) { .alpine .cg-grid img { transition: none; } }
+
+/* ══ Product gallery, Gymshark-style (29 Nov 2026) ══════════════════════════════════════════════════════════════
+   Every photo is a full panel: no letterboxing, no thumbnail strip, no single large photo.
+   Desktop: two columns of equal 4:5 panels with a 4px seam; the buy column stays in view while the photos scroll.
+   Phones and tablets: a native swipe carousel, one panel per screen (a peek of the next on tablets), a slim
+   progress bar under it. Tap any panel to open the viewer (alpine.js 6b). Placed last: it outranks the older rules. */
+.alpine .ph-image-area { display: none !important; }
+.alpine .ph-left { position: relative; top: auto !important; height: auto; padding: 0; border: 0; overflow: visible; display: block; }
+.alpine .ph-thumbs { margin: 0; padding: 0; border: 0; }
+.alpine .ph-thumb { position: relative; display: block; width: auto; height: auto; aspect-ratio: 4 / 5; padding: 0; margin: 0; border: 0 !important; border-radius: 0; background: #ECE9E3; opacity: 1 !important; overflow: hidden; cursor: zoom-in; }
+.alpine .ph-thumb::after { display: none !important; }
+.alpine .ph-thumb img { width: 100%; height: 100%; object-fit: cover; object-position: center; padding: 0; display: block; transition: opacity 0.4s var(--ease); }
+.alpine .ph-thumb:focus-visible { outline: 2px solid var(--alp-graphite); outline-offset: -4px; }
+.alpine .ph-thumb:active img { opacity: 0.92; }
+.alpine .ph-thumb .pre-ribbon-wrap, .alpine .ph-thumb .pre-band, .alpine .ph-thumb .ph-soldout { display: block !important; }
+.alpine .ph-thumb .pre-band { left: 0 !important; right: 0 !important; bottom: 0 !important; width: auto !important; transform: none; border: 0; padding: 12px 16px 11px; text-align: center; background: rgba(255, 255, 255, 0.94); }
+.alpine .ph-thumb .pre-ribbon-wrap { top: 0 !important; left: 0 !important; width: 150px; height: 150px; }
+.alpine .ph-prog { display: none; }
+
+@media (min-width: 1101px) {
+  .alpine .product-hero { grid-template-columns: minmax(0, 61%) minmax(0, 39%); align-items: start; }
+  .alpine .ph-left { position: sticky; top: var(--gal-top, var(--top)) !important; align-self: start; }
+  body.alpine.ab-hidden .ph-left { top: var(--gal-top-hidden, 64px) !important; }
+  .alpine .ph-thumbs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; overflow: visible; }
+  .alpine .ph-thumb { flex: none; }
+  /* the buy column rides along while the photos scroll (alpine.js 6 sets --info-top so a tall column pins by its foot) */
+  .alpine .ph-info { position: sticky; top: var(--info-top, var(--top)); align-self: start; }
+  body.alpine.ab-hidden .ph-info { top: var(--info-top-hidden, 64px); }
+}
+
+@media (max-width: 1100px) {
+  .alpine .ph-left { border-bottom: 0; }
+  .alpine .ph-thumbs { display: flex; gap: 4px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scroll-behavior: smooth; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .alpine .ph-thumbs::-webkit-scrollbar { display: none; }
+  .alpine .ph-thumb { flex: 0 0 62%; scroll-snap-align: start; scroll-snap-stop: always; }
+  .alpine .ph-prog { display: flex; gap: 4px; padding: 12px var(--gutter) 0; }
+  .alpine .ph-prog i { flex: 1; height: 2px; background: rgba(21, 23, 25, 0.14); transition: background-color 0.3s var(--ease); }
+  .alpine .ph-prog i.on { background: var(--alp-graphite); }
+}
+@media (max-width: 768px) {
+  .alpine .ph-thumbs { gap: 0; }
+  .alpine .ph-thumb { flex-basis: 100%; }
+  .alpine .ph-prog { padding: 10px 16px 0; }
+}
+@media (prefers-reduced-motion: reduce) { .alpine .ph-thumbs { scroll-behavior: auto; } }
