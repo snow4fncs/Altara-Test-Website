@@ -243,13 +243,13 @@
     }
 
     /* ─── PRODUCT GRID ─── */
-    .product-grid .product-tile-wide { grid-column: 1 / -1; border-top: 1px solid var(--border); display: grid; grid-template-columns: 1fr 1fr; align-items: stretch; }
-    .product-tile-wide .product-tile-img-wrap img { object-position: 50% 62%; }
-    .product-grid .product-tile-wide .product-tile-info { display: flex; flex-direction: column; flex-wrap: nowrap; justify-content: center; align-items: flex-start; gap: 26px; padding: 48px clamp(28px, 5vw, 80px); background: #FAF9F6; }
-    .product-grid .product-tile-wide .product-tile-left { flex: 0 0 auto; }
-    .product-grid .product-tile-wide .product-tile-right { width: auto; flex: 0 0 auto; }
-    .product-grid .product-tile-wide .product-tile-explore { display: inline-block; padding: 16px 30px !important; line-height: 1; background: #151719; color: #fff; letter-spacing: .16em; }
-    .product-grid .product-tile-wide .product-tile-explore::after { display: none; }
+    main.product-grid { grid-template-columns: repeat(3, 1fr); }
+    .product-tile + .product-tile { border-left: 1px solid var(--border); }
+    .rear-cta { display:inline-flex; align-items:center; padding:15px 28px; background:#151719; color:#fff; font-family:'Outfit',sans-serif; font-size:11px; font-weight:500; letter-spacing:.16em; text-transform:uppercase; line-height:1; transition:background-color .25s; }
+    .product-tile:hover .rear-cta { background:#2A2D31; }
+    .product-tile-flag { position: absolute; top: 16px; left: 16px; z-index: 2; padding: 7px 10px 6px; font-family: 'Outfit', sans-serif; font-size: 10px; font-weight: 500; letter-spacing: .18em; text-transform: uppercase; color: #fff; background: #151719; }
+    @media (max-width: 1100px) and (min-width: 769px) { main.product-grid { grid-template-columns: 1fr 1fr; } .product-tile:nth-child(3) { grid-column: 1 / -1; border-left: none; border-top: 1px solid var(--border); } }
+    @media (max-width: 768px) { main.product-grid { grid-template-columns: 1fr; } .product-tile + .product-tile { border-left: none; border-top: 1px solid var(--border); } }
     @media (max-width: 768px) { .product-grid .product-tile-wide { grid-template-columns: 1fr; } .product-tile-wide .product-tile-info { padding: 22px 24px 28px; gap: 12px; } }
     .product-grid {
       display: grid;
@@ -729,7 +729,6 @@
       <ul class="nav-links" role="list">
         <li><a href="collection.html" class="active">Collection</a></li>
         <li><a href="index.html#features">Features</a></li>
-        <li><a href="index.html#craft">Materials</a></li>
       <li><a href="reviews.html">Reviews</a></li>
       </ul>
       <div class="nav-search-area" id="nav-search-area" aria-hidden="true">
@@ -782,7 +781,7 @@
     </div>
     <div class="collection-header-right">
       <p class="collection-count">3 Products</p>
-      <p class="collection-desc">Precision-crafted in premium microfibre. Available in two finishes - each built to the same uncompromising standard.</p>
+      <p class="collection-desc">Premium microfibre covers for the front seats in two finishes, and now the whole rear bench.</p>
     </div>
   </header>
 
@@ -817,18 +816,18 @@
         </div>
       </div>
     </a>
-    <a href="product-rear-seat-cover.html" class="product-tile product-tile-wide">
+    <a href="product-rear-seat-cover.html" class="product-tile">
       <div class="product-tile-img-wrap">
-        <img src="Product Photos/opt/np-rear-urus-bench-1200.jpg" alt="Rear Seat Cover" width="1200" height="1600" loading="lazy" decoding="async">
+        <img src="Product Photos/opt/rear-studio-p-1200.jpg" alt="Rear Seat Cover" width="1200" height="1600" loading="eager" style="object-position:50% 52%">
+        <span class="product-tile-flag">New &middot; Pre-order</span>
       </div>
       <div class="product-tile-info">
         <div class="product-tile-left">
-          <p class="product-tile-cat">New &middot; Pre-order &middot; ships end of December</p>
+          <p class="product-tile-cat">Rear bench &middot; new</p>
           <h2 class="product-tile-name">Rear Seat Cover</h2>
-          <p class="product-tile-sub" style="margin:10px 0 0;font-size:15px;line-height:1.6;color:var(--cream-dim);max-width:36ch">The whole rear bench in our black towelling, with headrest straps and seat belt openings. $99 pre-order.</p>
         </div>
         <div class="product-tile-right">
-          <span class="product-tile-explore">Pre-order $99</span>
+          <span class="rear-cta">Pre-order &middot; $99</span><span class="product-tile-explore">Explore</span>
         </div>
       </div>
     </a>

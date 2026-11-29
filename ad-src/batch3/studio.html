@@ -1,0 +1,43 @@
+<!doctype html><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400;1,500&family=Outfit:wght@300;400;500;600&display=block" rel="stylesheet">
+<!-- The plinth layout on the Midnight Black studio photo (black piping), for black-only ads (26 Nov 2026).
+     Optional: img=<file in this folder> swaps the photo (e.g. fullcar-black.jpg, the four-cover composite on the
+     same backdrop colour), and fit=<w,y;w,y;w,y> sets background width and top offset for 4:5, 1:1 and 9:16. -->
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{width:1080px;height:1350px;overflow:hidden;position:relative;font-family:Outfit,sans-serif;background:#c9b9aa}
+.ph{position:absolute;left:0;right:0;top:0;background:url('/Product%20Photos/Twin%20Set%20Midnight%20Black.png') center top/1080px auto no-repeat}
+.ph::after{content:'';position:absolute;left:0;right:0;bottom:0;height:260px;background:linear-gradient(to bottom,rgba(201,185,170,0),#c9b9aa)}
+body.nofade .ph::after{display:none}
+.txt{position:absolute;left:60px;right:60px;text-align:center;color:#2a221d}
+.eb{font-size:30px;letter-spacing:.2em;text-transform:uppercase;font-weight:500;margin-bottom:18px;color:#5b4a3e}
+h1{font-family:'Cormorant Garamond',serif;font-weight:500;font-size:112px;line-height:1.0;letter-spacing:-.01em}
+.sub{font-family:'Cormorant Garamond',serif;font-style:italic;font-size:48px;line-height:1.2;margin-top:18px;color:#3d322b}
+body.s1350 .ph{height:1050px;background-position:center -170px}
+body.s1350 .txt{top:1005px}
+body.s1350 h1{font-size:96px}
+body.s1350 .sub{font-size:42px;margin-top:14px}
+body.s1080{height:1080px}
+body.s1080 .ph{height:790px;background-size:1080px auto;background-position:center -270px}
+body.s1080 .txt{top:760px}
+body.s1080 h1{font-size:84px}
+body.s1080 .sub{font-size:40px;margin-top:12px}
+body.s1080 .eb{font-size:26px;margin-bottom:12px}
+body.s1920{height:1920px}
+body.s1920 .ph{height:1350px;background-position:center 0}
+body.s1920 .txt{top:1330px}
+body.s1920 h1{font-size:104px}
+body.s1920 .sub{font-size:50px}
+</style>
+<div class="ph" id="ph"></div>
+<div class="txt"><div class="eb" id="eb"></div><h1 id="h1"></h1><div class="sub" id="sub"></div></div>
+<script>
+const q=new URLSearchParams(location.search),size=q.get('size')||'1350';document.body.className='s'+size;
+document.getElementById('eb').innerHTML=q.get('eb')||'';document.getElementById('h1').innerHTML=q.get('h1')||'';document.getElementById('sub').innerHTML=q.get('sub')||'';
+const ph=document.getElementById('ph');
+if(q.get('img')){ph.style.backgroundImage="url('"+q.get('img')+"')";document.body.classList.add('nofade');}
+if(q.get('fit')){const f=q.get('fit').split(';')[{1350:0,1080:1,1920:2}[size]].split(',');ph.style.backgroundSize=f[0]+'px auto';ph.style.backgroundPosition='center '+f[1]+'px';}
+document.fonts.ready.then(()=>{const eb=document.getElementById('eb');let fs=parseFloat(getComputedStyle(eb).fontSize);const min=fs*.74;eb.style.whiteSpace='nowrap';
+  while(eb.scrollWidth>eb.clientWidth&&fs>min){fs-=.5;eb.style.fontSize=fs+'px';}
+  if(eb.scrollWidth>eb.clientWidth)eb.style.whiteSpace='normal';});
+</script>
