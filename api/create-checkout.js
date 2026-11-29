@@ -42,6 +42,8 @@ const PRODUCTS = {
   'midnight-black-twin': process.env.STRIPE_PRICE_MIDNIGHT_BLACK_TWIN || 'price_1U0ChIEHIlR7gqjNucCO3D2C',
   'contrast-white': process.env.STRIPE_PRICE_CONTRAST_WHITE_69 || 'price_1UINBvEHIlR7gqjNMSYqikSb',
   'contrast-white-twin': process.env.STRIPE_PRICE_CONTRAST_WHITE_TWIN || 'price_1U0CgsEHIlR7gqjNH2h19uVF',
+  // Rear Seat Cover, pre-order price A$99 (29 Nov 2026). Not a front cover: no stock ledger, no bundle pricing.
+  'rear-seat-cover': process.env.STRIPE_PRICE_REAR_SEAT_99 || 'price_1UgwLeEHIlR7gqjN9USLkqA5',
 };
 
 const PRICES = {
@@ -49,7 +51,12 @@ const PRICES = {
   'midnight-black-twin': 89,
   'contrast-white': 69,
   'contrast-white-twin': 89,
+  'rear-seat-cover': 99,
 };
+
+// The Rear Seat Cover is sold as a pre-order until its batch lands. Turn `on` off then.
+export const REAR_PREORDER = { on: true, sku: 'rear-seat', label: 'Rear Seat Cover', ships: 'end of December' };
+const isFrontCover = id => /^(midnight-black|contrast-white)(-twin)?$/.test(String(id));
 
 const FREE_SHIP_THRESHOLD = 80;
 
@@ -69,7 +76,7 @@ const TWIN_PAIR_SAVING = 19;
 
 export function bundleDiscount(items) {
   const singles = items
-    .filter(i => !/-twin$/.test(String(i.id)))
+    .filter(i => isFrontCover(i.id) && !/-twin$/.test(String(i.id)))
     .reduce((n, i) => n + Math.max(1, Number(i.qty) || 1), 0);
   const twins = items
     .filter(i => /-twin$/.test(String(i.id)))
@@ -124,6 +131,10 @@ export default async function handler(req, res) {
     const stockCheck = await soldOutCheck(items);
     if (stockCheck && stockCheck.error) return res.status(409).json({ error: stockCheck.error });
     const preorder = stockCheck && stockCheck.preorder ? stockCheck.preorder : [];
+    // Rear Seat Cover: always a pre-order, and the whole order ships together when it lands.
+    if (REAR_PREORDER.on && items.some(i => i.id === 'rear-seat-cover')) preorder.push({ sku: REAR_PREORDER.sku, label: REAR_PREORDER.label, ships: REAR_PREORDER.ships });
+    // With more than one pre-order date, the latest one governs the shipment.
+    preorder.sort((a, b) => (/december/i.test(b.ships) ? 1 : 0) - (/december/i.test(a.ships) ? 1 : 0));
 
     // Meta's browser cookies and the user agent, carried through Stripe so the
     // webhook can attach them to the server-side Purchase event. Without these
@@ -202,7 +213,7 @@ export default async function handler(req, res) {
 
     // Say the pre-order ship date on the Stripe page itself, above the Pay button.
     if (preorder.length) {
-      params.custom_text = { submit: { message: `Pre-order: ${preorder.map(p => p.label).join(' and ')} ships ${preorder[0].ships}. Full refund any time before it leaves, just reply to your order email. We email tracking the day it ships.` } };
+      params.custom_text = { submit: { message: `Pre-order: ${preorder.map(p => p.label).join(' and ')} ships ${preorder[0].ships}` + (items.some(i => isFrontCover(i.id)) && preorder.some(p => p.sku === REAR_PREORDER.sku) ? ', and the rest of this order ships with it' : '') + `. Full refund any time before it leaves, just reply to your order email. We email tracking the day it ships.` } };
     }
 
     // The cart validated this before checkout; re-verify here because the

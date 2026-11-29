@@ -219,8 +219,11 @@
   // Live stock band per colour: once a batch is booked Received the colour reads ok/low, and its
   // pre-orders stop being held (they move into To ship and the CSV). No reading = keep holding.
   var liveStock = {};
+  var REAR_LANDED = false;   // set to true when the Rear Seat Cover batch is received (29 Nov 2026: pre-order, ships end of December)
   function landed(item){
     var n = String(item && item.name || ''), sku = /contrast/i.test(n) ? 'contrast-white' : /midnight/i.test(n) ? 'midnight-black' : null;
+    // The Rear Seat Cover has no stock feed yet: its lines stay held until REAR_LANDED is set true here.
+    if (/rear/i.test(n)) return REAR_LANDED;
     var st = sku && liveStock[sku] && liveStock[sku].status;
     return st === 'ok' || st === 'low';
   }

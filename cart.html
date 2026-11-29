@@ -1232,7 +1232,7 @@
 
     function bundleInfo(cart) {
       const singles = cart.items
-        .filter(i => !/-twin$/.test(i.id))
+        .filter(i => /^(midnight-black|contrast-white)$/.test(i.id))
         .reduce((n, i) => n + i.qty, 0);
       const twins = cart.items
         .filter(i => /-twin$/.test(i.id))
@@ -1255,6 +1255,7 @@
       'midnight-black-twin': 'product-midnight-black.html',
       'contrast-white': 'product-contrast-white.html',
       'contrast-white-twin': 'product-contrast-white.html',
+      'rear-seat-cover': 'product-rear-seat-cover.html',
     };
     function productHref(id) {
       return PRODUCT_PAGES[id] || 'collection.html';
@@ -1302,6 +1303,7 @@
 
       const canonImg = id => {
         id = String(id);
+        if (id === 'rear-seat-cover') return 'Product Photos/opt/np-rear-urus-bench-320.jpg';
         if (/-twin$/.test(id)) return id.indexOf('contrast-white') === 0
           ? 'Product Photos/opt/twin-set-contrast-white-320.jpg'
           : 'Product Photos/opt/twin-set-midnight-black-320.jpg';
@@ -1321,9 +1323,9 @@
           <div class="cart-item-info">
             <a class="cart-item-name" href="${href}">${item.name}</a>
             ${stockNote(item.id)}
-            <p class="cart-item-meta">Seat Cover</p>
+            <p class="cart-item-meta">${item.id === 'rear-seat-cover' ? 'Rear bench' : 'Seat Cover'}</p>
             ${item.variant ? `<p class="cart-item-meta">${item.variant}</p>` : ''}
-            <p class="cart-item-feature">MagFit&trade;</p>
+            ${item.id === 'rear-seat-cover' ? '' : '<p class="cart-item-feature">MagFit&trade;</p>'}
           </div>
           <div class="qty-control" role="group" aria-label="Quantity">
             <button class="qty-btn" aria-label="Decrease quantity" onclick="changeQty('${item.id}',-1)">-</button>
@@ -1435,6 +1437,8 @@
           offer = { id:'contrast-white-twin', name:'Contrast White Twin Set', price:89, image:'Product Photos/opt/twin-set-contrast-white-320.jpg', label:'Complete the pair' };
         else if (has('contrast-white') && !has('midnight-black'))
           offer = { id:'midnight-black-twin', name:'Midnight Black Twin Set', price:89, image:'Product Photos/opt/twin-set-midnight-black-320.jpg', label:'Complete the pair' };
+        else if (!has('midnight-black') && !has('contrast-white') && has('rear-seat-cover'))
+          offer = { id:'midnight-black-twin', name:'Midnight Black Twin Set', price:89, image:'Product Photos/opt/twin-set-midnight-black-320.jpg', label:'Complete the car: the front pair' };
         else if (cart.items.length)
           offer = { id: cart.items[0].id.indexOf('midnight')===0 ? 'midnight-black-twin' : 'contrast-white-twin',
                     name: (cart.items[0].id.indexOf('midnight')===0 ? 'Midnight Black' : 'Contrast White') + ' Twin Set',
@@ -1542,6 +1546,7 @@
     // ─── Stripe Checkout ───
     // Stock state per cart row: sold out blocks checkout, a pre-order says its ship date.
     function stockNote(id) {
+      if (String(id) === 'rear-seat-cover') return '<p class="cart-item-meta cart-preorder">Pre-order · ships end of December · your order ships together</p>';
       var s = window.__stock && window.__stock[String(id).replace('-twin', '')];
       if (!s) return '';
       if (s.status === 'out') return '<p class="cart-item-meta cart-soldout">Sold out · remove to continue, or join the waitlist on the product page</p>';
@@ -1549,7 +1554,7 @@
       return '';
     }
     function cartHasPreorder() {
-      try { return getCart().items.some(function (i) { var s = window.__stock && window.__stock[String(i.id).replace('-twin', '')]; return s && s.status === 'preorder'; }); } catch (e) { return false; }
+      try { return getCart().items.some(function (i) { if (i.id === 'rear-seat-cover') return true; var s = window.__stock && window.__stock[String(i.id).replace('-twin', '')]; return s && s.status === 'preorder'; }); } catch (e) { return false; }
     }
     async function startCheckout() {
       // No email asked for here: Stripe collects it on the payment page, and the abandoned-checkout

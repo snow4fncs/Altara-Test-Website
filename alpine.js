@@ -95,6 +95,7 @@
   var PRODUCTS = {
     'midnight-black-twin': { name: 'Midnight Black Twin Set', price: 89, image: 'Product Photos/opt/twin-set-midnight-black-320.jpg', colour: 'midnight-black' },
     'contrast-white-twin': { name: 'Contrast White Twin Set', price: 89, image: 'Product Photos/opt/twin-set-contrast-white-320.jpg', colour: 'contrast-white' },
+    'rear-seat-cover': { name: 'Rear Seat Cover', price: 99, image: 'Product Photos/opt/np-rear-urus-bench-320.jpg', colour: 'rear-seat', preorder: 'end of December' },
     'midnight-black': { name: 'Midnight Black', price: 69, image: 'Product Photos/opt/img7-320.jpg', colour: 'midnight-black' },
     'contrast-white': { name: 'Contrast White', price: 69, image: 'Product Photos/opt/img1-320.jpg', colour: 'contrast-white' }
   };
@@ -104,7 +105,7 @@
   function count(c) { return c.items.reduce(function (n, i) { return n + (Number(i.qty) || 0); }, 0); }
   function subtotal(c) { return c.items.reduce(function (s, i) { return s + (Number(i.price) || 0) * (Number(i.qty) || 0); }, 0); }
   function bundle(c) {
-    var singles = c.items.filter(function (i) { return !/-twin$/.test(i.id); }).reduce(function (n, i) { return n + i.qty; }, 0);
+    var singles = c.items.filter(function (i) { return /^(midnight-black|contrast-white)$/.test(i.id); }).reduce(function (n, i) { return n + i.qty; }, 0);
     var twins = c.items.filter(function (i) { return /-twin$/.test(i.id); }).reduce(function (n, i) { return n + i.qty; }, 0);
     var pairs = Math.floor(singles / 2), fullcars = Math.floor((pairs + twins) / 2);
     return { singles: singles, twins: twins, pairs: pairs, fullcars: fullcars, discount: pairs * PAIR_SAVE + fullcars * TWINPAIR_SAVE };
@@ -160,17 +161,18 @@
         return;
       }
       items.innerHTML = c.items.map(function (i) {
-        var p = PRODUCTS[i.id] || {}; var pre = isPreorder(p.colour || '');
+        var p = PRODUCTS[i.id] || {}; var pre = !!p.preorder || isPreorder(p.colour || '');
         return '<div class="ald-item" data-id="' + esc(i.id) + '"><img src="' + esc(i.image || p.image || '') + '" alt="" width="64" height="64">' +
-          '<div class="ald-item-info"><p class="ald-item-name">' + esc(i.name) + '</p>' + (pre ? '<p class="ald-item-note">Pre-order · ships ' + esc(STOCK[p.colour].ships || 'end of November') + '</p>' : '<p class="ald-item-note">In stock · ships same day weekdays</p>') +
+          '<div class="ald-item-info"><p class="ald-item-name">' + esc(i.name) + '</p>' + (pre ? '<p class="ald-item-note">Pre-order · ships ' + esc(p.preorder || (STOCK[p.colour] && STOCK[p.colour].ships) || 'soon') + '</p>' : '<p class="ald-item-note">In stock · ships same day weekdays</p>') +
           '<div class="ald-qty"><button type="button" data-act="dec" aria-label="Decrease quantity">&minus;</button><span>' + i.qty + '</span><button type="button" data-act="inc" aria-label="Increase quantity">+</button><button type="button" class="ald-rm" data-act="rm">Remove</button></div></div>' +
           '<p class="ald-item-price">' + money(i.price * i.qty) + '</p></div>';
       }).join('');
       // The saving is measured against single covers at $69 each, so a Twin Set bought outright shows "You save $49"
       // just as the product page promised, and two singles paired into a Twin Set show the same figure.
       var single = (PRODUCTS['midnight-black'] && PRODUCTS['midnight-black'].price) || 69;
-      var covers = c.items.reduce(function (s, i) { return s + i.qty * (/-twin$/.test(i.id) ? 2 : 1); }, 0);
-      var saving = Math.max(0, covers * single - total);
+      var covers = c.items.reduce(function (s, i) { return s + (PRODUCTS[i.id] && PRODUCTS[i.id].preorder ? 0 : i.qty * (/-twin$/.test(i.id) ? 2 : 1)); }, 0);
+      var others = c.items.reduce(function (s, i) { return s + (PRODUCTS[i.id] && PRODUCTS[i.id].preorder ? i.price * i.qty : 0); }, 0);
+      var saving = Math.max(0, covers * single - (total - others));
       var rows = '<div class="ald-row"><span>Subtotal</span><span>' + money(sub) + '</span></div>';
       if (saving) rows += '<div class="ald-row ald-row-save"><span>You save' + (b.fullcars || covers >= 4 ? ' · Full Car pricing' : ' · Twin Set pricing') + '</span><span>' + money(saving) + '</span></div>';
       rows += '<div class="ald-row' + (total >= 80 ? ' ald-row-ship' : '') + '"><span>Shipping</span><span>' + (total >= 80 ? 'Free · Australia Post tracked' : '$9.95 · Australia Post tracked') + '</span></div>';
