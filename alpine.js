@@ -20,7 +20,7 @@
     // Christmas (to 15 Dec 2026): the order-by date the ads give, said on the site too. Australia Post's own
     // Parcel Post cut-off is 21 Dec interstate, so 15 Dec leaves six days. Second behind the Black Friday line
     // until 30 Nov, first from 1 Dec, gone by itself at midnight on 15 Dec (Sydney).
-    msgs.unshift({ t: 'New: the Rear Seat Cover \u00b7 pre-order $99 \u00b7 ships end of December', s: 'New: Rear Seat Cover \u00b7 pre-order $99', h: 'product-rear-seat-cover.html' });
+    msgs.unshift({ t: 'New: the Rear Seat Cover \u00b7 $109 \u00b7 pre-order, ships end of December', s: 'New: Rear Seat Cover \u00b7 $109', h: 'product-rear-seat-cover.html' });
     if (Date.now() < Date.parse('2026-12-16T00:00:00+11:00')) msgs.unshift({ t: 'Christmas gifts: order by 15 Dec \u00b7 2 covers $89 \u00b7 delivered free', s: 'Christmas: order by 15 Dec', h: 'collection.html' });
     // Black Friday weekend (26-30 Nov 2026): the ads say "2 covers $89, save $49", so the first thing on the
     // site says it too. Everyday bundle prices, no markdown. Drops out by itself at midnight on 30 Nov (Sydney).
@@ -114,12 +114,17 @@
   var PRODUCTS = {
     'midnight-black-twin': { name: 'Midnight Black Twin Set', price: 89, image: 'Product Photos/opt/twin-set-midnight-black-320.jpg', colour: 'midnight-black' },
     'contrast-white-twin': { name: 'Contrast White Twin Set', price: 89, image: 'Product Photos/opt/twin-set-contrast-white-320.jpg', colour: 'contrast-white' },
-    'rear-seat-cover': { name: 'Rear Seat Cover', price: 99, image: 'Product Photos/opt/rear-pro-studio2-320.jpg', colour: 'rear-seat', preorder: 'end of December' },
+    'rear-seat-cover': { name: 'Rear Seat Cover', price: 109, image: 'Product Photos/opt/rear-pro-studio2-320.jpg', colour: 'rear-seat', preorder: 'end of December' },
+    // Front & Back Set: the colour's Twin Set ($89) plus the Rear Seat Cover ($109) for $169. Fronts ship now, the rear follows.
+    'frontback-midnight-black': { name: 'Front & Back Set · Midnight Black', price: 169, worth: 198, image: 'Product Photos/opt/frontback-midnight-black-320.jpg', colour: 'midnight-black', split: 'end of December' },
+    'frontback-contrast-white': { name: 'Front & Back Set · Contrast White', price: 169, worth: 198, image: 'Product Photos/opt/frontback-contrast-white-320.jpg', colour: 'contrast-white', split: 'end of December' },
     'midnight-black': { name: 'Midnight Black', price: 69, image: 'Product Photos/opt/img7-320.jpg', colour: 'midnight-black' },
     'contrast-white': { name: 'Contrast White', price: 69, image: 'Product Photos/opt/img1-320.jpg', colour: 'contrast-white' }
   };
   var STOCK = {};                                           // filled from /api/stock-level
-  function readCart() { try { var c = JSON.parse(localStorage.getItem(CART_KEY) || '{"items":[]}'); if (!c || !Array.isArray(c.items)) c = { items: [] }; return c; } catch (e) { return { items: [] }; } }
+  function readCart() { try { var c = JSON.parse(localStorage.getItem(CART_KEY) || '{"items":[]}'); if (!c || !Array.isArray(c.items)) c = { items: [] };
+    c.items.forEach(function (i) { if (PRODUCTS[i.id]) i.price = PRODUCTS[i.id].price; });   // a saved cart always shows today's price
+    return c; } catch (e) { return { items: [] }; } }
   function saveCart(c) { try { localStorage.setItem(CART_KEY, JSON.stringify(c)); } catch (e) {} paintBadge(); if (window.__alpinePaint) window.__alpinePaint(); }
   function count(c) { return c.items.reduce(function (n, i) { return n + (Number(i.qty) || 0); }, 0); }
   function subtotal(c) { return c.items.reduce(function (s, i) { return s + (Number(i.price) || 0) * (Number(i.qty) || 0); }, 0); }
@@ -182,18 +187,20 @@
       items.innerHTML = c.items.map(function (i) {
         var p = PRODUCTS[i.id] || {}; var pre = !!p.preorder || isPreorder(p.colour || '');
         return '<div class="ald-item" data-id="' + esc(i.id) + '"><img src="' + esc(i.image || p.image || '') + '" alt="" width="64" height="64">' +
-          '<div class="ald-item-info"><p class="ald-item-name">' + esc(i.name) + '</p>' + (pre ? '<p class="ald-item-note">Pre-order · ships ' + esc(p.preorder || (STOCK[p.colour] && STOCK[p.colour].ships) || 'soon') + '</p>' : '<p class="ald-item-note">In stock · ships same day weekdays</p>') +
+          '<div class="ald-item-info"><p class="ald-item-name">' + esc(i.name) + '</p>' + (p.split ? '<p class="ald-item-note">Front covers ship now · Rear Seat Cover is a pre-order, follows ' + esc(p.split) + '</p>' : pre ? '<p class="ald-item-note">Pre-order · ships ' + esc(p.preorder || (STOCK[p.colour] && STOCK[p.colour].ships) || 'soon') + '</p>' : '<p class="ald-item-note">In stock · ships same day weekdays</p>') +
           '<div class="ald-qty"><button type="button" data-act="dec" aria-label="Decrease quantity">&minus;</button><span>' + i.qty + '</span><button type="button" data-act="inc" aria-label="Increase quantity">+</button><button type="button" class="ald-rm" data-act="rm">Remove</button></div></div>' +
           '<p class="ald-item-price">' + money(i.price * i.qty) + '</p></div>';
       }).join('');
       // The saving is measured against single covers at $69 each, so a Twin Set bought outright shows "You save $49"
       // just as the product page promised, and two singles paired into a Twin Set show the same figure.
       var single = (PRODUCTS['midnight-black'] && PRODUCTS['midnight-black'].price) || 69;
-      var covers = c.items.reduce(function (s, i) { return s + (PRODUCTS[i.id] && PRODUCTS[i.id].preorder ? 0 : i.qty * (/-twin$/.test(i.id) ? 2 : 1)); }, 0);
-      var others = c.items.reduce(function (s, i) { return s + (PRODUCTS[i.id] && PRODUCTS[i.id].preorder ? i.price * i.qty : 0); }, 0);
-      var saving = Math.max(0, covers * single - (total - others));
+      var isSet = function (i) { return !!(PRODUCTS[i.id] && PRODUCTS[i.id].worth); };
+      var covers = c.items.reduce(function (s, i) { return s + (isSet(i) || (PRODUCTS[i.id] && PRODUCTS[i.id].preorder) ? 0 : i.qty * (/-twin$/.test(i.id) ? 2 : 1)); }, 0);
+      var others = c.items.reduce(function (s, i) { return s + (isSet(i) || (PRODUCTS[i.id] && PRODUCTS[i.id].preorder) ? i.price * i.qty : 0); }, 0);
+      var setSaving = c.items.reduce(function (s, i) { return s + (isSet(i) ? (PRODUCTS[i.id].worth - PRODUCTS[i.id].price) * i.qty : 0); }, 0);
+      var saving = Math.max(0, covers * single - (total - others)) + setSaving;
       var rows = '<div class="ald-row"><span>Subtotal</span><span>' + money(sub) + '</span></div>';
-      if (saving) rows += '<div class="ald-row ald-row-save"><span>You save' + (b.fullcars || covers >= 4 ? ' · Full Car pricing' : ' · Twin Set pricing') + '</span><span>' + money(saving) + '</span></div>';
+      if (saving) rows += '<div class="ald-row ald-row-save"><span>You save' + (setSaving && !(covers * single - (total - others) > 0) ? ' · Front & Back Set' : b.fullcars || covers >= 4 ? ' · Full Car pricing' : ' · Twin Set pricing') + '</span><span>' + money(saving) + '</span></div>';
       rows += '<div class="ald-row' + (total >= 80 ? ' ald-row-ship' : '') + '"><span>Shipping</span><span>' + (total >= 80 ? 'Free · Australia Post tracked' : '$9.95 · Australia Post tracked') + '</span></div>';
       rows += '<div class="ald-row ald-row-total"><span>Total</span><span>' + money(total) + ' <small>AUD</small></span></div>';
       $('#ald-rows').innerHTML = rows;
@@ -316,7 +323,7 @@
      marks, which the page scripts put on the (now hidden) large photo, are copied onto the first panel. */
   (function () {
     var track = $('.ph-thumbs'), thumbs = $$('.ph-thumb'); if (!track || !thumbs.length) return;
-    var wide = window.matchMedia('(min-width: 1101px)');
+    var wide = window.matchMedia('(min-width: 769px)');
     // marks
     var area = $('.ph-image-area'), first = thumbs[0];
     function marks() {

@@ -387,6 +387,42 @@ export default async function handler(req, res) {
     return res.status(200).json({ success: true, notified: shouldNotify, emailed: result.sent, reason: result.reason });
   }
 
+  // ── split shipping: send the in-stock lines now, keep the order open for the pre-order lines ──
+  // Each sent line is stamped in the order's items (sent_at, tracking, carrier), so no new column is
+  // needed. The label mark is cleared so the order comes back into the CSV when the rest lands; the
+  // order-level shipped_at is set later by the normal 'ship' action for the last parcel.
+  if (action === 'ship_part') {
+    if (order.shipped_at) return res.status(409).json({ error: 'That order is already marked shipped' });
+    const num = cleanTracking(tracking_number);
+    if (!num) return res.status(400).json({ error: 'tracking_number is required' });
+    if (!looksLikeTracking(num)) return res.status(400).json({ error: 'That tracking number does not look valid (8-40 letters/digits) - nothing saved, no email sent' });
+    const car = String(carrier || 'Australia Post').trim();
+    const when = new Date().toISOString();
+    const items = Array.isArray(order.items) ? order.items.map(i => ({ ...i })) : [];
+    const now = items.filter(i => !i.sent_at && !i.preorder);
+    const later = items.filter(i => !i.sent_at && i.preorder);
+    if (!now.length) return res.status(409).json({ error: 'Nothing in this order is ready to ship yet' });
+    if (!later.length) return res.status(409).json({ error: 'Nothing is held back: use the normal ship action' });
+    now.forEach(i => { i.sent_at = when; i.tracking = num; i.carrier = car; });
+    const update = { items, label_printed_at: null };
+    let { error: upErr } = await supabase.from('orders').update(update).eq('id', id);
+    if (upErr && upErr.code === MISSING_COLUMN) ({ error: upErr } = await supabase.from('orders').update({ items }).eq('id', id));
+    if (upErr) { console.error('ship_part error:', upErr); return res.status(500).json({ error: 'Could not save tracking' }); }
+    const followsWhat = later.map(i => String(i.name || '').replace(/\s*\(Front & Back Set\)/, '')).join(' and ');
+    const result = shouldNotify ? await sendEmail({
+      to: order.customer_email,
+      subject: `Your front covers have shipped - ${ref}`,
+      html: shippedEmailHtml({
+        first, ref, trackingNumber: num, carrier: car,
+        suburb: order.shipping_address?.city || '',
+        trackUrl: trackUrl(car, num),
+        followsWhat, followsWhen: later[0].ships || 'end of December',
+      }),
+      tag: 'shipped_part',
+    }) : { sent: false, reason: 'not_requested' };
+    return res.status(200).json({ success: true, part: true, notified: shouldNotify, emailed: result.sent, reason: result.reason });
+  }
+
   // ── correct a tracking number without re-dating the dispatch ──
   if (action === 'edit_tracking') {
     if (!order.shipped_at) return res.status(409).json({ error: 'That order has not been marked shipped yet' });

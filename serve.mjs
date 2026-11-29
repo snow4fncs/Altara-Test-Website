@@ -323,6 +323,12 @@ let mockOrders = [
     items:[{name:'Contrast White - Twin Set',qty:2,price:178}], total:178, currency:'aud', status:'paid',
     stripe_payment_intent:'pi_xxxxYAHYA002', tracking_number:null, carrier:null,
     shipped_at:null, label_printed_at:null, review_email_at:null, repeat_email_at:null },
+  // Front & Back Set (split shipping): the Twin Set ships now, the Rear Seat Cover waits for its batch.
+  { id:'o6', created_at:'2026-11-30T01:15:00Z', customer_email:'test.frontback@example.com', customer_name:'Test Frontback',
+    shipping_address:{ line1:'1 Test St', city:'Mosman', state:'NSW', postal_code:'2088', country:'AU' },
+    items:[{name:'Midnight Black Twin Set (Front & Back Set)',qty:1,price:80.13,set:'front-back'},{name:'Rear Seat Cover (Front & Back Set)',qty:1,price:88.87,set:'front-back',preorder:true,ships:'end of December'}],
+    total:169, currency:'aud', status:'paid', stripe_payment_intent:'pi_xxxxFRONTBACK1', tracking_number:null, carrier:null,
+    shipped_at:null, label_printed_at:null, review_email_at:null, repeat_email_at:null },
 ];
 
 const orderRefFrom = o => orderRef(o.stripe_payment_intent, o.items);
@@ -384,6 +390,19 @@ async function handleFulfilment(req, res) {
       if (shouldNotify) console.log('  [email] shipped -> ' + o.customer_email + '  tracking ' + num + ' via ' + o.carrier);
       else console.log('  [no email] shipped recorded -> ' + o.customer_email + '  ' + num);
       return send(res, 200, { success: true, notified: shouldNotify, emailed: shouldNotify });
+    }
+
+    if (action === 'ship_part') {
+      const num = String(tracking_number || '').trim();
+      if (!num) return send(res, 400, { error: 'tracking_number is required' });
+      const now = (o.items || []).filter(i => !i.sent_at && !i.preorder), later = (o.items || []).filter(i => !i.sent_at && i.preorder);
+      if (!now.length) return send(res, 409, { error: 'Nothing in this order is ready to ship yet' });
+      if (!later.length) return send(res, 409, { error: 'Nothing is held back: use the normal ship action' });
+      const when = new Date().toISOString();
+      now.forEach(i => { i.sent_at = when; i.tracking = num; i.carrier = carrier || 'Australia Post'; });
+      o.label_printed_at = null;
+      console.log('  [email] part shipped -> ' + o.customer_email + '  tracking ' + num + '; still to come: ' + later.map(i => i.name).join(', '));
+      return send(res, 200, { success: true, part: true, notified: shouldNotify, emailed: shouldNotify });
     }
 
     if (action === 'edit_tracking') {

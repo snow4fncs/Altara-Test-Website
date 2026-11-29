@@ -67,10 +67,10 @@ for (const dev of ['phone', 'desk']) {
     let sent = null;
     pg.on('request', r => { if (r.url().includes('/api/create-checkout')) { sent = r.postData(); r.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ url: base + '/confirmation.html?test=1' }) }); } else r.continue(); });
     await pg.goto(`${base}/cart.html`, { waitUntil: 'networkidle0' }); await wait(600);
-    const rows = await pg.evaluate(() => document.body.innerText.includes('Rear Seat Cover'));
+    const rows = await pg.evaluate(() => /Rear Seat Cover|Front & Back Set/.test(document.body.innerText));
     ok('cart shows the items', rows);
     await pg.evaluate(() => startCheckout()); await wait(1500);
-    ok('checkout sends the cart', !!sent && sent.includes('rear-seat-cover'), sent || 'no request');
+    ok('checkout sends the cart', !!sent && /rear-seat-cover|frontback-/.test(sent), sent || 'no request');
     await pg.close();
   }
   // menu, search and cart icons

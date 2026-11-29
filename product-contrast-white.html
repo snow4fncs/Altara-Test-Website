@@ -1154,7 +1154,13 @@
     </div>
     <p class="pi-lowstock" id="pi-lowstock" hidden><span class="pi-ls-dot" aria-hidden="true"></span>Low Stock<span class="pi-ls-note" id="pi-ls-note">Limited sets remaining</span></p>
     <button class="pi-add" id="add-to-cart-btn">Add to Cart</button>
-    <a class="pi-rear-link" href="product-rear-seat-cover.html"><img src="Product Photos/opt/rear-pro-studio2-320.jpg" alt="" width="44" height="44" loading="lazy" decoding="async"><span><b>New: Rear Seat Cover</b> &middot; pre-order $99, ships end of December</span></a>
+    <div class="fbc">
+      <a class="fbc-link" href="product-rear-seat-cover.html">
+        <img src="Product Photos/opt/frontback-contrast-white-320.jpg" alt="" width="120" height="75" loading="lazy" decoding="async">
+        <span class="fbc-body"><span class="fbc-tag">Complete the car &middot; save $29</span><strong>Front &amp; Back Set &middot; $169</strong><em>Two front covers and the new Rear Seat Cover. <b>Your front covers ship now</b>; the rear is a pre-order and follows end of December.</em></span>
+      </a>
+      <button type="button" class="fbc-add" data-fb="frontback-contrast-white">Add the set &middot; $169</button>
+    </div>
     <form class="pi-wait" id="pi-wait" hidden novalidate>
       <label for="pi-wait-email">Email me when it&rsquo;s back</label>
       <div class="pi-wait-row"><input id="pi-wait-email" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" required><button type="submit">Notify me</button></div>
@@ -2306,5 +2312,7 @@
   })();
   </script>
   <script src="/alpine.js" defer></script>
+
+<script>document.querySelectorAll('.fbc-add').forEach(function(b){b.addEventListener('click',function(){if(window.alpineAdd)window.alpineAdd(b.dataset.fb,1,'pdp-set');});});</script>
 </body>
 </html>

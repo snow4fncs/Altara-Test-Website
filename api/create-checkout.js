@@ -6,11 +6,11 @@ const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY);
 
 // Covers needed per cart line, by colour. Refuses the session when the shelf cannot cover it.
-const SKU_OF = { 'midnight-black': 'midnight-black', 'midnight-black-twin': 'midnight-black', 'contrast-white': 'contrast-white', 'contrast-white-twin': 'contrast-white' };
+const SKU_OF = { 'midnight-black': 'midnight-black', 'midnight-black-twin': 'midnight-black', 'contrast-white': 'contrast-white', 'contrast-white-twin': 'contrast-white', 'frontback-midnight-black': 'midnight-black', 'frontback-contrast-white': 'contrast-white' };
 const LABEL = { 'midnight-black': 'Midnight Black', 'contrast-white': 'Contrast White' };
 async function soldOutCheck(items) {
   const need = {};
-  for (const i of items) { const sku = SKU_OF[i.id]; if (!sku) continue; need[sku] = (need[sku] || 0) + (/-twin$/.test(i.id) ? 2 : 1) * (Number(i.qty) || 1); }
+  for (const i of items) { const sku = SKU_OF[i.id]; if (!sku) continue; need[sku] = (need[sku] || 0) + (/-twin$|^frontback-/.test(i.id) ? 2 : 1) * (Number(i.qty) || 1); }
   if (!Object.keys(need).length) return null;
   try {
     const [{ data: orders, error: oErr }, { data: movements, error: mErr }] = await Promise.all([
@@ -42,16 +42,30 @@ const PRODUCTS = {
   'midnight-black-twin': process.env.STRIPE_PRICE_MIDNIGHT_BLACK_TWIN || 'price_1U0ChIEHIlR7gqjNucCO3D2C',
   'contrast-white': process.env.STRIPE_PRICE_CONTRAST_WHITE_69 || 'price_1UINBvEHIlR7gqjNMSYqikSb',
   'contrast-white-twin': process.env.STRIPE_PRICE_CONTRAST_WHITE_TWIN || 'price_1U0CgsEHIlR7gqjNH2h19uVF',
-  // Rear Seat Cover, pre-order price A$99 (29 Nov 2026). Not a front cover: no stock ledger, no bundle pricing.
+  // Rear Seat Cover: A$109 from 30 Nov 2026 (owner: keep it there), priced inline below. Not a front cover:
+  // no stock ledger, no bundle pricing. This old A$99 price id is no longer used.
   'rear-seat-cover': process.env.STRIPE_PRICE_REAR_SEAT_99 || 'price_1UgwLeEHIlR7gqjN9USLkqA5',
 };
+
+// Front & Back Set (from 30 Nov 2026): a front Twin Set in one colour plus the Rear Seat Cover, A$169.
+// Priced inline (price_data), so there is no Stripe price to create or keep in step. The front pair ships
+// now from stock; the Rear Seat Cover is a pre-order and follows in a second parcel at no extra cost.
+// The webhook splits this line into a Twin Set row and a Rear Seat Cover row so the console can ship each.
+export const FRONTBACK = {
+  'frontback-midnight-black': { name: 'Front & Back Set · Midnight Black', colour: 'Midnight Black' },
+  'frontback-contrast-white': { name: 'Front & Back Set · Contrast White', colour: 'Contrast White' },
+};
+export const FRONTBACK_PRICE = 169;
+const isFrontBack = id => Object.prototype.hasOwnProperty.call(FRONTBACK, String(id));
 
 const PRICES = {
   'midnight-black': 69,
   'midnight-black-twin': 89,
   'contrast-white': 69,
   'contrast-white-twin': 89,
-  'rear-seat-cover': 99,
+  'rear-seat-cover': 109,
+  'frontback-midnight-black': 169,
+  'frontback-contrast-white': 169,
 };
 
 // The Rear Seat Cover is sold as a pre-order until its batch lands. Turn `on` off then.
@@ -131,8 +145,9 @@ export default async function handler(req, res) {
     const stockCheck = await soldOutCheck(items);
     if (stockCheck && stockCheck.error) return res.status(409).json({ error: stockCheck.error });
     const preorder = stockCheck && stockCheck.preorder ? stockCheck.preorder : [];
-    // Rear Seat Cover: always a pre-order, and the whole order ships together when it lands.
-    if (REAR_PREORDER.on && items.some(i => i.id === 'rear-seat-cover')) preorder.push({ sku: REAR_PREORDER.sku, label: REAR_PREORDER.label, ships: REAR_PREORDER.ships });
+    // Rear Seat Cover (alone or in a Front & Back Set): always a pre-order until its batch lands.
+    const hasRear = items.some(i => i.id === 'rear-seat-cover' || isFrontBack(i.id));
+    if (REAR_PREORDER.on && hasRear) preorder.push({ sku: REAR_PREORDER.sku, label: REAR_PREORDER.label, ships: REAR_PREORDER.ships });
     // With more than one pre-order date, the latest one governs the shipment.
     preorder.sort((a, b) => (/december/i.test(b.ships) ? 1 : 0) - (/december/i.test(a.ships) ? 1 : 0));
 
@@ -148,6 +163,18 @@ export default async function handler(req, res) {
     };
 
     const line_items = items.map(item => {
+      if (isFrontBack(item.id)) {
+        return { quantity: item.qty || 1, price_data: { currency: 'aud', unit_amount: FRONTBACK_PRICE * 100, product_data: {
+          name: FRONTBACK[item.id].name,
+          description: `${FRONTBACK[item.id].colour} Twin Set ships now. Rear Seat Cover is a pre-order, ships ${REAR_PREORDER.ships}.`,
+        } } };
+      }
+      if (item.id === 'rear-seat-cover') {
+        return { quantity: item.qty || 1, price_data: { currency: 'aud', unit_amount: PRICES['rear-seat-cover'] * 100, product_data: {
+          name: 'Rear Seat Cover',
+          description: REAR_PREORDER.on ? `Pre-order, ships ${REAR_PREORDER.ships}.` : 'Black towelling rear seat cover.',
+        } } };
+      }
       const priceId = PRODUCTS[item.id];
       if (!priceId) throw new Error(`Unknown product: ${item.id}`);
       return { price: priceId, quantity: item.qty || 1 };
@@ -183,7 +210,14 @@ export default async function handler(req, res) {
     const shippingChoice = orderTotal >= FREE_SHIP_THRESHOLD ? freeShipping : standardShipping;
     // A pre-order does not arrive 3-7 business days from today. Stripe prints the estimate right under
     // the shipping line, where it reads as a delivery date, so a pre-order says when it ships instead.
-    if (preorder.length) {
+    // Split shipping: front covers in stock go now and the Rear Seat Cover follows when it lands, in a
+    // second parcel at no extra cost. Only when the front covers themselves are not a pre-order.
+    const hasFront = items.some(i => isFrontCover(i.id) || isFrontBack(i.id));
+    const split = REAR_PREORDER.on && hasRear && hasFront && !preorder.some(p => p.sku !== REAR_PREORDER.sku);
+    if (split) {
+      shippingChoice.shipping_rate_data.display_name += ` · front covers now, Rear Seat Cover ${REAR_PREORDER.ships}`;
+      delete shippingChoice.shipping_rate_data.delivery_estimate;
+    } else if (preorder.length) {
       shippingChoice.shipping_rate_data.display_name += ` · ships ${preorder[0].ships}`;
       delete shippingChoice.shipping_rate_data.delivery_estimate;
     }
@@ -204,6 +238,7 @@ export default async function handler(req, res) {
         bundle_discount_aud: String(discount),
         preorder: preorder.map(p => p.sku).join(','),
         preorder_ships: preorder[0] ? preorder[0].ships : '',
+        split: split ? '1' : '',
         meta_fbp: metaContext.fbp,
         meta_fbc: metaContext.fbc,
         meta_ua: metaContext.ua,
@@ -212,8 +247,10 @@ export default async function handler(req, res) {
     };
 
     // Say the pre-order ship date on the Stripe page itself, above the Pay button.
-    if (preorder.length) {
-      params.custom_text = { submit: { message: `Pre-order: ${preorder.map(p => p.label).join(' and ')} ships ${preorder[0].ships}` + (items.some(i => isFrontCover(i.id)) && preorder.some(p => p.sku === REAR_PREORDER.sku) ? ', and the rest of this order ships with it' : '') + `. Full refund any time before it leaves, just reply to your order email. We email tracking the day it ships.` } };
+    if (split) {
+      params.custom_text = { submit: { message: `Your front covers ship now. The Rear Seat Cover is a pre-order: it follows ${REAR_PREORDER.ships} in a second parcel, at no extra cost. Full refund on it any time before it leaves. We email tracking for each parcel.` } };
+    } else if (preorder.length) {
+      params.custom_text = { submit: { message: `Pre-order: ${preorder.map(p => p.label).join(' and ')} ships ${preorder[0].ships}` + (hasFront && preorder.some(p => p.sku === REAR_PREORDER.sku) ? ', and the rest of this order ships with it' : '') + `. Full refund any time before it leaves, just reply to your order email. We email tracking the day it ships.` } };
     }
 
     // The cart validated this before checkout; re-verify here because the

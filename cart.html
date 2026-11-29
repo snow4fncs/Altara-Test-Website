@@ -880,7 +880,12 @@
       transition: width 0.5s cubic-bezier(0.16,1,0.3,1); }
     .cp-prog.done .cp-prog-label { color: var(--gold); }
     @media (prefers-reduced-motion: reduce) { .cp-prog-fill { transition: none; } }
-  </style>
+  
+    /* Front & Back Set: what ships now and what follows, said plainly on the cart row (30 Nov 2026) */
+    .cart-split { display: grid; gap: 4px; margin: 6px 0 4px; font-size: 12px; line-height: 1.5; color: rgba(21, 23, 25, 0.72); }
+    .cart-split b { display: inline-block; min-width: 72px; font-weight: 600; font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: #151719; }
+    .cart-split span + span b { color: #7A6B57; }
+</style>
   <meta name="robots" content="noindex, nofollow">
   <meta name="description" content="Review your Altara seat covers and complete your order. Secure checkout with free shipping on all Australian orders.">
   <link rel="canonical" href="https://www.altaradesign.com/cart.html">
@@ -1191,8 +1196,15 @@
     // ─── Cart System ───
     const CART_KEY = 'altara-cart';
 
+    // Prices a cart was saved with can be out of date (the Rear Seat Cover went from $99 to $109 on 30 Nov 2026):
+    // the cart always shows today's price, the same one checkout charges.
+    const CURRENT_PRICE = { 'midnight-black': 69, 'contrast-white': 69, 'midnight-black-twin': 89, 'contrast-white-twin': 89, 'rear-seat-cover': 109, 'frontback-midnight-black': 169, 'frontback-contrast-white': 169 };
     function getCart() {
-      try { return JSON.parse(localStorage.getItem(CART_KEY)) || { items: [] }; }
+      try {
+        const c = JSON.parse(localStorage.getItem(CART_KEY)) || { items: [] };
+        (c.items || []).forEach(i => { if (CURRENT_PRICE[i.id]) i.price = CURRENT_PRICE[i.id]; });
+        return c;
+      }
       catch { return { items: [] }; }
     }
 
@@ -1255,6 +1267,8 @@
       'contrast-white': 'product-contrast-white.html',
       'contrast-white-twin': 'product-contrast-white.html',
       'rear-seat-cover': 'product-rear-seat-cover.html',
+      'frontback-midnight-black': 'product-rear-seat-cover.html',
+      'frontback-contrast-white': 'product-rear-seat-cover.html',
     };
     function productHref(id) {
       return PRODUCT_PAGES[id] || 'collection.html';
@@ -1303,6 +1317,7 @@
       const canonImg = id => {
         id = String(id);
         if (id === 'rear-seat-cover') return 'Product Photos/opt/rear-pro-studio2-320.jpg';
+        if (/^frontback-/.test(id)) return 'Product Photos/opt/' + id + '-320.jpg';
         if (/-twin$/.test(id)) return id.indexOf('contrast-white') === 0
           ? 'Product Photos/opt/twin-set-contrast-white-320.jpg'
           : 'Product Photos/opt/twin-set-midnight-black-320.jpg';
@@ -1322,7 +1337,7 @@
           <div class="cart-item-info">
             <a class="cart-item-name" href="${href}">${item.name}</a>
             ${stockNote(item.id)}
-            <p class="cart-item-meta">${item.id === 'rear-seat-cover' ? 'Rear bench' : 'Seat Cover'}</p>
+            <p class="cart-item-meta">${item.id === 'rear-seat-cover' ? 'Rear bench' : /^frontback-/.test(item.id) ? 'Two front covers and the Rear Seat Cover' : 'Seat Cover'}</p>
             ${item.variant ? `<p class="cart-item-meta">${item.variant}</p>` : ''}
             ${item.id === 'rear-seat-cover' ? '' : '<p class="cart-item-feature">MagFit&trade;</p>'}
           </div>
@@ -1346,7 +1361,7 @@
       const SHIP_RATE = 9.95;
       const subtotal = getTotal(cart);
       const bundle = bundleInfo(cart);
-      const twinSave = cart.items.reduce((s, i) => s + (/-twin$/.test(String(i.id)) ? 49 * (i.qty||1) : 0), 0);
+      const twinSave = cart.items.reduce((s, i) => s + (/-twin$/.test(String(i.id)) ? 49 * (i.qty||1) : /^frontback-/.test(String(i.id)) ? 29 * (i.qty||1) : 0), 0);
       const tsRow = document.getElementById('twinsave-row');
       if (tsRow) {
         tsRow.style.display = twinSave > 0 ? '' : 'none';
@@ -1436,6 +1451,7 @@
           offer = { id:'contrast-white-twin', name:'Contrast White Twin Set', price:89, image:'Product Photos/opt/twin-set-contrast-white-320.jpg', label:'Complete the pair' };
         else if (has('contrast-white') && !has('midnight-black'))
           offer = { id:'midnight-black-twin', name:'Midnight Black Twin Set', price:89, image:'Product Photos/opt/twin-set-midnight-black-320.jpg', label:'Complete the pair' };
+        else if (has('frontback-')) offer = null;
         else if (!has('midnight-black') && !has('contrast-white') && has('rear-seat-cover'))
           offer = { id:'midnight-black-twin', name:'Midnight Black Twin Set', price:89, image:'Product Photos/opt/twin-set-midnight-black-320.jpg', label:'Complete the car: the front pair' };
         else if (cart.items.length)
@@ -1545,7 +1561,11 @@
     // ─── Stripe Checkout ───
     // Stock state per cart row: sold out blocks checkout, a pre-order says its ship date.
     function stockNote(id) {
-      if (String(id) === 'rear-seat-cover') return '<p class="cart-item-meta cart-preorder">Pre-order · ships end of December · your order ships together</p>';
+      if (/^frontback-/.test(String(id))) return '<p class="cart-item-meta cart-split"><span><b>Ships now</b> the two front covers</span><span><b>Pre-order</b> the Rear Seat Cover, follows end of December in a second parcel, no extra cost</span></p>';
+      if (String(id) === 'rear-seat-cover') {
+        var withFront = false; try { withFront = getCart().items.some(function (i) { return /^(midnight-black|contrast-white)/.test(i.id); }); } catch (e) {}
+        return '<p class="cart-item-meta cart-preorder">Pre-order · ships end of December' + (withFront ? ' · your front covers go now, this follows in a second parcel' : '') + '</p>';
+      }
       var s = window.__stock && window.__stock[String(id).replace('-twin', '')];
       if (!s) return '';
       if (s.status === 'out') return '<p class="cart-item-meta cart-soldout">Sold out · remove to continue, or join the waitlist on the product page</p>';
@@ -1553,7 +1573,7 @@
       return '';
     }
     function cartHasPreorder() {
-      try { return getCart().items.some(function (i) { if (i.id === 'rear-seat-cover') return true; var s = window.__stock && window.__stock[String(i.id).replace('-twin', '')]; return s && s.status === 'preorder'; }); } catch (e) { return false; }
+      try { return getCart().items.some(function (i) { if (i.id === 'rear-seat-cover' || /^frontback-/.test(i.id)) return true; var s = window.__stock && window.__stock[String(i.id).replace('-twin', '')]; return s && s.status === 'preorder'; }); } catch (e) { return false; }
     }
     async function startCheckout() {
       // No email asked for here: Stripe collects it on the payment page, and the abandoned-checkout
@@ -1751,10 +1771,18 @@
     // 60, so a Twin Set cart must not drop to "30-day" one step before payment. Any two covers count
     // as a Twin Set, the same rule the pair pricing uses.
     var g=document.getElementById('cart-guarantee');
-    if(g){ var covers=0; try{ getCart().items.forEach(function(i){ covers+=(/-twin$/.test(String(i.id))?2:1)*(i.qty||1); }); }catch(e){}
+    if(g){ var covers=0; try{ getCart().items.forEach(function(i){ covers+=(/-twin$|^frontback-/.test(String(i.id))?2:1)*(i.qty||1); }); }catch(e){}
       var gt=(covers>=2?'60':'30')+'-day fit guarantee · full refund if it isn’t right'; if(g.textContent!==gt) g.textContent=gt; }
+    // Split shipping: front covers go now, the Rear Seat Cover follows when its batch lands
+    var its=[]; try{ its=getCart().items; }catch(e){}
+    var hasRear=its.some(function(i){ return i.id==='rear-seat-cover'||/^frontback-/.test(i.id); });
+    var hasFront=its.some(function(i){ return /^(midnight-black|contrast-white|frontback-)/.test(i.id); });
+    var frontPre=its.some(function(i){ var s=window.__stock&&window.__stock[String(i.id).replace('-twin','').replace('frontback-','')]; return s&&s.status==='preorder'; });
+    if(hasRear && hasFront && !frontPre){
+      el.innerHTML='Front covers ship <strong style="color:var(--gold)">now</strong> &middot; Rear Seat Cover follows end of December'; return;
+    }
     if(typeof cartHasPreorder==='function' && cartHasPreorder()){
-      var ps=getCart().items.map(function(i){ var s=window.__stock[String(i.id).replace('-twin','')]; return s&&s.ships; }).filter(Boolean)[0]||'end of November';
+      var ps=its.map(function(i){ var s=window.__stock&&window.__stock[String(i.id).replace('-twin','')]; return s&&s.ships; }).filter(Boolean)[0]||(hasRear?'end of December':'end of November');
       el.textContent='Pre-order in cart \u00b7 ships '+ps+' \u00b7 tracked with Australia Post'; return;
     }
     var n=new Date(new Date().toLocaleString('en-US',{timeZone:'Australia/Sydney'}));

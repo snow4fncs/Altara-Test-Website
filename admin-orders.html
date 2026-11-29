@@ -258,12 +258,14 @@
           var where = [addr.city, addr.state, addr.postal_code].filter(Boolean).join(' ');
           var items = (o.items||[]).map(function(i){ return esc(i.name)+' ×'+i.qty; }).join(', ');
           var shipped = !!o.shipped_at;
-          var preItems = (o.items||[]).filter(function(i){ return i.preorder && !landed(i); });
+          var preItems = heldItems(o), part = !shipped && isPart(o), sent = sentItems(o);
 
           var status = shipped
             ? '<span class="pill ship">Shipped</span>'
+            : part ? '<span class="pill pend">Ship now: '+esc(nowItems(o).map(function(i){ return i.name.replace(/\s*\(Front & Back Set\)/,''); }).join(', '))+'</span> <span class="pill rev-got">Later: '+esc(preItems.map(function(i){ return i.name.replace(/\s*\(Front & Back Set\)/,''); }).join(', '))+' · '+esc(preItems[0].ships||'when stock lands')+'</span>'
             : preItems.length ? '<span class="pill rev-got">Pre-order · ships '+esc(preItems[0].ships||'when stock lands')+'</span>'
             : '<span class="pill pend">Awaiting dispatch</span>';
+          if (!shipped && sent.length) status += ' <span class="pill ship">Sent '+fmt(sent[0].sent_at)+': '+esc(sent.map(function(i){ return i.name.replace(/\s*\(Front & Back Set\)/,''); }).join(', '))+' &middot; '+esc(sent[0].tracking||'')+'</span>';
           if (shipped) {
             status += o.shipped_email_at
               ? ' <span class="pill ship">Emailed '+fmt(o.shipped_email_at)+'</span>'
@@ -306,7 +308,8 @@
               + '<div class="field"><label for="c-'+esc(o.id)+'">Carrier</label>'
               + '<select id="c-'+esc(o.id)+'" data-carrier="'+esc(o.id)+'">'
               + '<option>Australia Post</option><option>Sendle</option><option>Aramex</option><option>CouriersPlease</option></select></div>'
-              + '<button type="button" class="go" data-act="ship" data-id="'+esc(o.id)+'">Mark shipped</button>'
+              + (part ? '<button type="button" class="go" data-act="ship_part" data-id="'+esc(o.id)+'">Ship these now, keep the rest open</button>'
+                     : '<button type="button" class="go" data-act="ship" data-id="'+esc(o.id)+'">'+(sent.length ? 'Mark the last parcel shipped' : 'Mark shipped')+'</button>')
               + '</div>'
               + '<div class="edit-row">'
               + '<div class="field"><label for="d-'+esc(o.id)+'">Date posted</label>'
@@ -333,7 +336,7 @@
         var done = orders.filter(function(o){ return !!o.shipped_at; });
         list.innerHTML =
           (toShip.length ? '<h2 class="sec">To ship <small>'+toShip.length+' order'+(toShip.length===1?'':'s')+'</small></h2>' + pickList(toShip) + toShip.map(renderCard).join('') : '')
-          + (waiting.length ? '<h2 class="sec">Pre-orders waiting on stock <small>'+waiting.length+' order'+(waiting.length===1?'':'s')+' · '+waiting.reduce(function(n,o){ return n+coverCount(o); },0)+' covers owed</small></h2>'
+          + (waiting.length ? '<h2 class="sec">Pre-orders waiting on stock <small>'+waiting.length+' order'+(waiting.length===1?'':'s')+' · '+waiting.reduce(function(n,o){ return n+coverCount(o, heldItems(o)); },0)+' covers owed</small></h2>'
               + '<p class="sub" style="margin:-6px 0 18px">Paid in full, ship date promised to the customer. Book the batch in as Received on the Stock tab when it lands, then these move into To ship and the CSV export.</p>'
               + waiting.map(renderCard).join('') : '')
           + (done.length ? '<h2 class="sec">Shipped <small>'+done.length+' order'+(done.length===1?'':'s')+'</small></h2>' + done.map(renderCard).join('') : '');
@@ -359,9 +362,11 @@
   function pickList(orders){
     var c = { black:{covers:0,twin:0,single:0}, white:{covers:0,twin:0,single:0} };
     var sat = { S:0, M:0, L:0, XL:0 };
+    var rearN = 0;
     orders.forEach(function(o){
-      (o.items||[]).forEach(function(i){
+      nowItems(o).forEach(function(i){
         var name = String(i.name||i.id||''); var qty = i.qty||1;
+        if (/rear/i.test(name)) { rearN += qty; return; }
         var k = /contrast|white/i.test(name) ? 'white' : 'black';
         var twin = /-twin$/.test(String(i.id||'')) || /twin/i.test(name);
         if (twin) { c[k].twin += qty; c[k].covers += 2*qty; } else { c[k].single += qty; c[k].covers += qty; }
@@ -378,12 +383,18 @@
     return '<div class="pick">'
       + '<div class="ey"><span class="ey">Take from the shelf</span><span>'+(c.black.covers+c.white.covers)+' covers for '+orders.length+' order'+(orders.length===1?'':'s')+'</span></div>'
       + col('Midnight Black', c.black) + col('Contrast White', c.white)
-      + '<div class="sat">Satchels: '+sats.join('')+'</div>'
+      + '<div class="sat">Satchels: '+sats.join('')+(rearN ? ' &nbsp; <span><b>'+rearN+'</b> Rear Seat Cover'+(rearN===1?'':'s')+'</span>' : '')+'</div>'
       + '</div>';
   }
-  function isPreorder(o){ return (o.items||[]).some(function(i){ return i.preorder && !landed(i); }); }
-  function coverCount(o){
-    return (o.items||[]).reduce(function(n,i){
+  // Split shipping (30 Nov 2026): lines already sent carry sent_at; a line waiting on stock is held.
+  function heldItems(o){ return (o.items||[]).filter(function(i){ return !i.sent_at && i.preorder && !landed(i); }); }
+  function nowItems(o){ return (o.items||[]).filter(function(i){ return !i.sent_at && !(i.preorder && !landed(i)); }); }
+  function sentItems(o){ return (o.items||[]).filter(function(i){ return !!i.sent_at; }); }
+  function isPart(o){ return nowItems(o).length > 0 && heldItems(o).length > 0; }
+  // an order waits only when nothing in it can go yet
+  function isPreorder(o){ return nowItems(o).length === 0 && heldItems(o).length > 0; }
+  function coverCount(o, list){
+    return (list || nowItems(o)).reduce(function(n,i){
       var twin = /-twin$/.test(String(i.id||'')) || /twin/i.test(String(i.name||''));
       return n + (twin ? 2 : 1) * (i.qty||1);
     }, 0);
@@ -515,7 +526,7 @@
     var act = btn.getAttribute('data-act'), id = btn.getAttribute('data-id');
     var payload = { action: act, id: id };
 
-    if (act === 'ship' || act === 'edit_tracking') {
+    if (act === 'ship' || act === 'ship_part' || act === 'edit_tracking') {
       var scope = act === 'edit_tracking' ? list.querySelector('[data-editrow="'+id+'"]') : list;
       var t = scope.querySelector('[data-track="'+id+'"]') || document.querySelector('[data-track="'+id+'"]');
       var c = scope.querySelector('[data-carrier="'+id+'"]') || document.querySelector('[data-carrier="'+id+'"]');
@@ -546,7 +557,7 @@
         if (act === 'review_request') {
           note(j.emailed ? 'Review request sent.' : 'Review request not sent: '+(j.reason||'unknown'));
         } else {
-          var what = act === 'ship' ? 'Marked shipped' : 'Tracking updated';
+          var what = act === 'ship' ? 'Marked shipped' : act === 'ship_part' ? 'First parcel recorded (the order stays open for the rest)' : 'Tracking updated';
           note(!j.notified ? (what + ', no email sent.')
              : (j.emailed ? (what + ' and the email is away.')
                           : (what + ', but the email did not send: '+(j.reason||'unknown'))));

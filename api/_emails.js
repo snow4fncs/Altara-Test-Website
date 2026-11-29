@@ -43,12 +43,13 @@ const para = text => `<tr><td style="padding:0 48px 20px;">
 const rule = () => `<tr><td style="padding:6px 48px 24px;"><div style="height:1px;background:rgba(255,255,255,0.07);"></div></td></tr>`;
 
 // ── 1. Shipped / tracking ────────────────────────────────────────────────────
-export function shippedEmailHtml({ first, ref, trackingNumber, carrier, suburb, trackUrl }) {
+export function shippedEmailHtml({ first, ref, trackingNumber, carrier, suburb, trackUrl, followsWhat = '', followsWhen = '' }) {
   return shell({
     eyebrow: 'On its way',
     heading: `It's shipped,<br>${esc(first)}.`,
     blocks:
       para(`Your Altara cover is on its way${suburb ? ' to ' + esc(suburb) : ''} with ${esc(carrier)}. Delivery is usually 3&ndash;7 business days.`)
+      + (followsWhat ? para(`This parcel is the first of two. Your ${esc(followsWhat)} is a pre-order and follows ${esc(followsWhen || 'when it lands')} in a second parcel, at no extra cost. We will email its tracking too.`) : '')
       + rule()
       + row('Tracking number', esc(trackingNumber))
       + row('Order reference', esc(ref)),
