@@ -807,3 +807,7 @@ body.alpine.ab-hidden .order-summary { top: 90px; }
   .alpine .rb-copy { padding: 44px 24px 56px; }
 }
 @media (prefers-reduced-motion: reduce) { .alpine .rg-grid img { transition: none; transform: none; } }
+
+/* ── Rear Seat Cover menu tag (alpine.js 1c) ── */
+.alpine .nav-new-tag { display: inline-block; margin-left: 6px; padding: 3px 6px 2px; font-size: 8.5px; font-weight: 600; letter-spacing: 0.14em; line-height: 1; text-transform: uppercase; color: var(--alp-white); background: var(--alp-taupe-deep); vertical-align: 2px; }
+.alpine .mob-new .nav-new-tag { font-size: 10px; vertical-align: 4px; }

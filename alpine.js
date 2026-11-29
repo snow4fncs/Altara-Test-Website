@@ -20,6 +20,7 @@
     // Christmas (to 15 Dec 2026): the order-by date the ads give, said on the site too. Australia Post's own
     // Parcel Post cut-off is 21 Dec interstate, so 15 Dec leaves six days. Second behind the Black Friday line
     // until 30 Nov, first from 1 Dec, gone by itself at midnight on 15 Dec (Sydney).
+    msgs.unshift({ t: 'New: the Rear Seat Cover \u00b7 pre-order $99 \u00b7 ships end of December', s: 'New: Rear Seat Cover \u00b7 pre-order $99', h: 'product-rear-seat-cover.html' });
     if (Date.now() < Date.parse('2026-12-16T00:00:00+11:00')) msgs.unshift({ t: 'Christmas gifts: order by 15 Dec \u00b7 2 covers $89 \u00b7 delivered free', s: 'Christmas: order by 15 Dec', h: 'collection.html' });
     // Black Friday weekend (26-30 Nov 2026): the ads say "2 covers $89, save $49", so the first thing on the
     // site says it too. Everyday bundle prices, no markdown. Drops out by itself at midnight on 30 Nov (Sydney).
@@ -84,9 +85,27 @@
       el.innerHTML = html;
       anchor.insertAdjacentElement('afterend', el);
     }
-    put($('.hero .hero-sub'), 'bf-home');
+    // 29 Nov 2026: not in the home hero any more (owner: the hero looked cheap with it).
     put($('.collection-header .collection-desc'), 'bf-coll');
     put($('#pi-price-display'), 'bf-pdp');
+  })();
+
+  /* ───────────── 1c. Rear Seat Cover in the main menus (pre-order from 29 Nov 2026) ───────────── */
+  (function () {
+    if (/product-rear-seat-cover/.test(location.pathname)) return;
+    var ul = $('.nav-links');
+    if (ul && !$('.nav-new', ul)) {
+      var li = document.createElement('li');
+      li.innerHTML = '<a class="nav-new" href="product-rear-seat-cover.html">Rear Seat Cover <span class="nav-new-tag">New</span></a>';
+      var first = ul.children[0]; ul.insertBefore(li, first ? first.nextSibling : null);
+    }
+    var mob = $$('.mob-main-link'), last = null;
+    mob.forEach(function (a) { if (/product-(contrast-white|midnight-black)/.test(a.getAttribute('href') || '')) last = a; });
+    if (last && !$('.mob-new')) {
+      var a = document.createElement('a'); a.href = 'product-rear-seat-cover.html'; a.className = 'mob-main-link mob-new';
+      a.innerHTML = 'Rear Seat Cover <span class="nav-new-tag">New</span> <span class="mob-main-arr">\u2192</span>';
+      last.parentNode.insertBefore(a, last.nextSibling);
+    }
   })();
 
   /* ───────────── 2. Cart: storage, pricing, badge ───────────── */
