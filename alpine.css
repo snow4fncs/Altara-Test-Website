@@ -811,3 +811,17 @@ body.alpine.ab-hidden .order-summary { top: 90px; }
 /* ── Rear Seat Cover menu tag (alpine.js 1c) ── */
 .alpine .nav-new-tag { display: inline-block; margin-left: 6px; padding: 3px 6px 2px; font-size: 8.5px; font-weight: 600; letter-spacing: 0.14em; line-height: 1; text-transform: uppercase; color: var(--alp-white); background: var(--alp-taupe-deep); vertical-align: 2px; }
 .alpine .mob-new .nav-new-tag { font-size: 10px; vertical-align: 4px; }
+
+/* ── "In the car" photo section below the studio product images (product pages, 29 Nov 2026) ── */
+.alpine .cg { padding: clamp(56px, 7vw, 104px) var(--gutter) clamp(36px, 4vw, 56px); background: var(--alp-white); border-top: 1px solid var(--alp-line); }
+.alpine .cg-head { margin: 0 0 clamp(22px, 3vw, 36px); }
+.alpine .cg-ey { font-size: 11px; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--alp-taupe-deep); margin: 0 0 14px; }
+.alpine .cg-h { font-family: var(--f-display); font-weight: 400; font-size: clamp(36px, 4vw, 58px); line-height: 1; letter-spacing: -0.03em; margin: 0; color: var(--alp-graphite); }
+.alpine .cg-h em { font-style: italic; color: var(--alp-slate); }
+.alpine .cg-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.alpine .cg-grid figure { margin: 0; aspect-ratio: 3 / 4; overflow: hidden; background: var(--alp-graphite); }
+.alpine .cg-grid img { width: 100%; height: 100%; object-fit: cover; display: block; transform: scale(1.01); transition: transform 1.1s var(--ease); }
+.alpine .cg-grid figure:hover img { transform: scale(1.04); }
+.alpine .cg-note { font-size: 12px; color: rgba(21, 23, 25, 0.5); margin: 18px 0 0; }
+@media (max-width: 768px) { .alpine .cg { padding-left: 16px; padding-right: 16px; } .alpine .cg-grid { grid-template-columns: 1fr 1fr; gap: 6px; } .alpine .cg-grid figure:first-child { grid-column: 1 / -1; aspect-ratio: 4 / 5; } }
+@media (prefers-reduced-motion: reduce) { .alpine .cg-grid img { transition: none; } }
