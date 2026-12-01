@@ -69,7 +69,7 @@
   @media (max-width:900px) { .edit-row { grid-template-columns:1fr; } }
   .actions { display:flex; gap:9px; flex-wrap:wrap; }
   .empty { background:var(--bg-2); border:1px solid var(--border); padding:52px 30px; text-align:center; font-size:15.5px; color:var(--cream-dim); }
-  .sec { font-family:'Cormorant Garamond',Garamond,serif; font-size:27px; font-weight:300; letter-spacing:-.01em; margin:34px 0 14px; display:flex; align-items:baseline; gap:12px; }
+  .sec { font-family:'Cormorant Garamond',Garamond,serif; font-size:27px; font-weight:300; letter-spacing:-.01em; margin:34px 0 14px; display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; row-gap:2px; }
   .sec small { font-family:'Outfit',sans-serif; font-size:11.5px; font-weight:500; color:var(--cream-dim); letter-spacing:.14em; text-transform:uppercase; }
   .mini { padding:6px 11px; font-size:9.5px; letter-spacing:.1em; }
   .addr { font-size:13.5px; color:var(--cream-dim); display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
@@ -101,6 +101,32 @@
   .pick .sat { grid-column:1 / -1; border-top:1px solid var(--border); padding-top:12px; font-size:13px; color:var(--cream-dim); display:flex; flex-wrap:wrap; gap:6px 18px; }
   .pick .sat b { color:var(--cream); font-weight:500; font-variant-numeric:tabular-nums; }
   @media (max-width:640px) { .pick { grid-template-columns:1fr; } .pick .col .n { font-size:44px; } }
+  /* Parcels: an order that goes in more than one parcel (front covers now, Rear Seat Cover later) shows each parcel on its own row */
+  .parcels { display:grid; gap:0; border:1px solid var(--border); }
+  .parcel { display:grid; grid-template-columns:86px 170px 1fr; gap:6px 16px; align-items:baseline; padding:12px 16px; font-size:14.5px; border-top:1px solid var(--border); }
+  .parcel:first-child { border-top:0; }
+  .parcel .pn { font-size:11px; font-weight:500; letter-spacing:.16em; text-transform:uppercase; color:var(--cream-dim); }
+  .parcel .ps { font-size:10.5px; font-weight:600; letter-spacing:.12em; text-transform:uppercase; }
+  .parcel.now .ps { color:var(--warn); } .parcel.sent .ps { color:var(--good); } .parcel.wait .ps { color:var(--gold); }
+  .parcel.wait .pw { color:var(--cream-dim); }
+  .parcel small { display:block; font-size:13px; color:var(--cream-dim); margin-top:2px; }
+  .parcel small a { color:var(--gold); }
+  @media (max-width:640px) { .parcel { grid-template-columns:auto 1fr; } .parcel .pw { grid-column:1 / -1; } }
+  .shipform { display:grid; gap:15px; } .shipform.hide { display:none; }
+  .wait-note { font-size:14px; color:var(--cream-dim); display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+  /* How back seat orders work */
+  .how { background:var(--bg-2); border:1px solid var(--border); border-left:2px solid var(--gold); margin:0 0 6px; }
+  .how summary { cursor:pointer; list-style:none; padding:16px 20px; display:flex; align-items:baseline; justify-content:space-between; gap:16px; font-size:15.5px; font-weight:500; color:var(--cream); }
+  .how summary::-webkit-details-marker { display:none; }
+  .how summary:focus-visible { outline:1px solid var(--gold); outline-offset:2px; }
+  .how summary span { font-size:11px; font-weight:500; letter-spacing:.16em; text-transform:uppercase; color:var(--gold); white-space:nowrap; }
+  .how[open] summary span.closed, .how:not([open]) summary span.opened { display:none; }
+  .how-body { padding:0 20px 20px; display:grid; gap:14px; max-width:76ch; }
+  .how-body p { font-size:14.5px; line-height:1.65; color:var(--cream-dim); }
+  .how-body ol { margin:0; padding:0; list-style:none; display:grid; gap:12px; counter-reset:how; }
+  .how-body li { counter-increment:how; display:grid; grid-template-columns:28px 1fr; gap:4px 10px; font-size:14.5px; line-height:1.6; color:var(--cream-dim); }
+  .how-body li::before { content:counter(how); font-family:'Cormorant Garamond',Garamond,serif; font-size:24px; line-height:1.1; color:var(--gold); }
+  .how-body b { color:var(--cream); font-weight:500; }
   .stock-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:15px; margin-top:18px; }
   .stock-card { background:var(--bg-2); border:1px solid var(--border); padding:24px 26px; display:grid; gap:12px; }
   .stock-card .name { font-size:13px; font-weight:500; letter-spacing:.14em; text-transform:uppercase; color:var(--cream-dim); display:flex; align-items:center; justify-content:space-between; }
@@ -256,21 +282,25 @@
         var renderCard = function(o){
           var addr = o.shipping_address || {};
           var where = [addr.city, addr.state, addr.postal_code].filter(Boolean).join(' ');
-          var items = (o.items||[]).map(function(i){ return esc(i.name)+' ×'+i.qty; }).join(', ');
+          var items = (o.items||[]).map(function(i){ return esc(clean(i.name))+' ×'+i.qty; }).join(', ');
           var shipped = !!o.shipped_at;
           var preItems = heldItems(o), part = !shipped && isPart(o), sent = sentItems(o);
+          var waitingOnly = !shipped && isPreorder(o);          // nothing in the order can go yet
+          var split = !shipped && (preItems.length || sent.length);   // goes, or went, in more than one step
+          var hasSet = (o.items||[]).some(function(i){ return i.set; });
 
           var status = shipped
             ? '<span class="pill ship">Shipped</span>'
-            : part ? '<span class="pill pend">Ship now: '+esc(nowItems(o).map(function(i){ return i.name.replace(/\s*\(Front & Back Set\)/,''); }).join(', '))+'</span> <span class="pill rev-got">Later: '+esc(preItems.map(function(i){ return i.name.replace(/\s*\(Front & Back Set\)/,''); }).join(', '))+' · '+esc(preItems[0].ships||'when stock lands')+'</span>'
-            : preItems.length ? '<span class="pill rev-got">Pre-order · ships '+esc(preItems[0].ships||'when stock lands')+'</span>'
+            : part ? '<span class="pill pend">Two parcels &middot; send parcel '+(sent.length ? '2' : '1')+' now</span>'
+            : waitingOnly ? '<span class="pill rev-got">'+(sent.length ? 'Parcel 1 sent &middot; waiting for stock' : 'Waiting for stock')+'</span>'
+            : sent.length ? '<span class="pill pend">Send the last parcel now</span>'
             : '<span class="pill pend">Awaiting dispatch</span>';
-          if (!shipped && sent.length) status += ' <span class="pill ship">Sent '+fmt(sent[0].sent_at)+': '+esc(sent.map(function(i){ return i.name.replace(/\s*\(Front & Back Set\)/,''); }).join(', '))+' &middot; '+esc(sent[0].tracking||'')+'</span>';
+          if (hasSet) status = '<span class="pill rev">Front &amp; Back Set</span> ' + status;
           if (shipped) {
             status += o.shipped_email_at
               ? ' <span class="pill ship">Emailed '+fmt(o.shipped_email_at)+'</span>'
               : ' <span class="pill pend">No email sent</span>';
-          } else {
+          } else if (!waitingOnly) {
             status += o.label_printed_at
               ? ' <span class="pill rev-got">Label printed '+fmt(o.label_printed_at)+'</span> <button type="button" class="mini" data-act="label_reset" data-id="'+esc(o.id)+'" title="Put this order back into the next CSV export">Undo</button>'
               : ' <span class="pill pend">Awaiting label</span>';
@@ -302,20 +332,22 @@
               + (o.shipped_email_at ? 'Email again' : 'Email the customer this tracking (none sent yet)')+'</label>'
               + '<button type="button" class="go" data-act="edit_tracking" data-id="'+esc(o.id)+'">Save</button>'
               + '</div>'
-            : '<div class="ship-row">'
-              + '<div class="field"><label for="t-'+esc(o.id)+'">Tracking number</label>'
+            : (waitingOnly ? '<p class="wait-note">Nothing to send yet. This order moves into To ship when the stock arrives. <button type="button" class="mini" data-reveal="'+esc(o.id)+'">Send it anyway</button></p><div class="shipform hide" data-shipform="'+esc(o.id)+'">' : '')
+              + '<div class="ship-row">'
+              + '<div class="field"><label for="t-'+esc(o.id)+'">Tracking number'+(split && !waitingOnly ? ' for this parcel' : '')+'</label>'
               + '<input type="text" id="t-'+esc(o.id)+'" data-track="'+esc(o.id)+'" placeholder="R2396280350..."></div>'
               + '<div class="field"><label for="c-'+esc(o.id)+'">Carrier</label>'
               + '<select id="c-'+esc(o.id)+'" data-carrier="'+esc(o.id)+'">'
               + '<option>Australia Post</option><option>Sendle</option><option>Aramex</option><option>CouriersPlease</option></select></div>'
-              + (part ? '<button type="button" class="go" data-act="ship_part" data-id="'+esc(o.id)+'">Ship these now, keep the rest open</button>'
-                     : '<button type="button" class="go" data-act="ship" data-id="'+esc(o.id)+'">'+(sent.length ? 'Mark the last parcel shipped' : 'Mark shipped')+'</button>')
+              + (part ? '<button type="button" class="go" data-act="ship_part" data-id="'+esc(o.id)+'">Parcel '+(sent.length ? '2' : '1')+' sent &middot; keep order open</button>'
+                     : '<button type="button" class="go" data-act="ship" data-id="'+esc(o.id)+'">'+(sent.length ? 'Last parcel sent &middot; order complete' : 'Mark shipped')+'</button>')
               + '</div>'
               + '<div class="edit-row">'
               + '<div class="field"><label for="d-'+esc(o.id)+'">Date posted</label>'
               + '<input type="date" id="d-'+esc(o.id)+'" data-date="'+esc(o.id)+'" value="'+today()+'" max="'+today()+'"></div>'
               + '<label class="notify"><input type="checkbox" data-notify="'+esc(o.id)+'" checked> Email the customer</label>'
-              + '</div>';
+              + '</div>'
+              + (waitingOnly ? '</div>' : '');
 
           var fullAddr = [o.customer_name, addr.line1, addr.line2, where].filter(Boolean).join('\n');
           return '<article class="card">'
@@ -328,16 +360,18 @@
             + ' <button type="button" class="mini" data-copy="'+esc(fullAddr)+'">Copy address</button>'
             + (o.tracking_number ? ' <button type="button" class="mini" data-copy="'+esc(o.tracking_number)+'">Copy tracking</button>' : '')
             + '</p>'
+            + (split ? parcels(o) : '')
             + body + '</article>';
         };
 
         var toShip = orders.filter(function(o){ return !o.shipped_at && !isPreorder(o); });
         var waiting = orders.filter(function(o){ return !o.shipped_at && isPreorder(o); });
         var done = orders.filter(function(o){ return !!o.shipped_at; });
-        list.innerHTML =
+        var rearOpen = orders.filter(function(o){ return !o.shipped_at && (o.items||[]).some(function(i){ return /rear/i.test(String(i.name||'')); }); }).length;
+        list.innerHTML = howRear(rearOpen) +
           (toShip.length ? '<h2 class="sec">To ship <small>'+toShip.length+' order'+(toShip.length===1?'':'s')+'</small></h2>' + pickList(toShip) + toShip.map(renderCard).join('') : '')
-          + (waiting.length ? '<h2 class="sec">Pre-orders waiting on stock <small>'+waiting.length+' order'+(waiting.length===1?'':'s')+' · '+waiting.reduce(function(n,o){ return n+coverCount(o, heldItems(o)); },0)+' covers owed</small></h2>'
-              + '<p class="sub" style="margin:-6px 0 18px">Paid in full, ship date promised to the customer. Book the batch in as Received on the Stock tab when it lands, then these move into To ship and the CSV export.</p>'
+          + (waiting.length ? '<h2 class="sec">Waiting for stock <small>'+waiting.length+' order'+(waiting.length===1?'':'s')+' · '+owed(waiting)+' still to send</small></h2>'
+              + '<p class="sub" style="margin:-6px 0 18px">Paid in full. Nothing to send for these today. They move back into To ship, and into the CSV export, when the stock arrives.</p>'
               + waiting.map(renderCard).join('') : '')
           + (done.length ? '<h2 class="sec">Shipped <small>'+done.length+' order'+(done.length===1?'':'s')+'</small></h2>' + done.map(renderCard).join('') : '');
       });
@@ -385,6 +419,43 @@
       + col('Midnight Black', c.black) + col('Contrast White', c.white)
       + '<div class="sat">Satchels: '+sats.join('')+(rearN ? ' &nbsp; <span><b>'+rearN+'</b> Rear Seat Cover'+(rearN===1?'':'s')+'</span>' : '')+'</div>'
       + '</div>';
+  }
+  function clean(n){ return String(n==null?'':n).replace(/\s*\(Front & Back Set\)/,''); }
+  // One row per parcel: what has gone (with its tracking), what goes now, and what waits for stock.
+  function parcels(o){
+    var line = function(l){ return l.map(function(i){ return esc(clean(i.name))+' ×'+(i.qty||1); }).join(', '); };
+    var sent = sentItems(o), now = nowItems(o), held = heldItems(o), rows = [];
+    if (sent.length) rows.push(['sent', 'Sent '+fmt(sent[0].sent_at), line(sent) + (sent[0].tracking ? '<small>'+esc(sent[0].carrier||'Australia Post')+' &middot; <a href="'+trackLink(sent[0].carrier, sent[0].tracking)+'" target="_blank" rel="noopener">'+esc(sent[0].tracking)+'</a></small>' : '')]);
+    if (now.length) rows.push(['now', 'Send now', line(now)]);
+    if (held.length) rows.push(['wait', 'Waiting for stock', line(held) + '<small>Promised to the customer: '+esc(held[0].ships||'when stock lands')+'.'+(now.length ? ' Nothing to do for this parcel yet.' : '')+'</small>']);
+    return '<div class="parcels">' + rows.map(function(r, i){
+      return '<div class="parcel '+r[0]+'"><span class="pn">Parcel '+(i+1)+'</span><span class="ps">'+r[1]+'</span><span class="pw">'+r[2]+'</span></div>'; }).join('') + '</div>';
+  }
+  // What the waiting orders still owe, in words: "3 Rear Seat Covers" or "4 covers, 1 Rear Seat Cover".
+  function owed(list){
+    var rear = 0, covers = 0;
+    list.forEach(function(o){ heldItems(o).forEach(function(i){
+      if (/rear/i.test(String(i.name||''))) rear += (i.qty||1);
+      else covers += ((/-twin$/.test(String(i.id||'')) || /twin/i.test(String(i.name||''))) ? 2 : 1) * (i.qty||1);
+    }); });
+    var out = [];
+    if (covers) out.push(covers+' front cover'+(covers===1?'':'s'));
+    if (rear) out.push(rear+' Rear Seat Cover'+(rear===1?'':'s'));
+    return out.join(', ') || 'nothing';
+  }
+  // Plain steps for an order with a Rear Seat Cover in it. Open while such an order is waiting on us.
+  function howRear(openCount){
+    if (REAR_LANDED) return '';
+    return '<details class="how"'+(openCount ? ' open' : '')+'><summary>How back seat orders work'
+      + '<span class="closed">Show</span><span class="opened">Hide</span></summary><div class="how-body">'
+      + '<p>The Rear Seat Cover is a pre-order until its batch arrives at the end of December.'
+      + (openCount ? ' <b>'+openCount+' open order'+(openCount===1?' has':'s have')+' one.</b>' : '')+'</p>'
+      + '<ol>'
+      + '<li><span><b>Rear Seat Cover on its own.</b> Nothing to send yet. It waits under <b>Waiting for stock</b>.</span></li>'
+      + '<li><span><b>Front &amp; Back Set.</b> Two parcels. Send the front covers now and press <b>Parcel 1 sent</b>. The label and pick list count the front covers only. The order then waits for its rear cover.</span></li>'
+      + '<li><span><b>When the rear covers arrive.</b> Tell Claude. The waiting orders come back under <b>To ship</b>. Send the rear cover and press <b>Last parcel sent</b>.</span></li>'
+      + '</ol>'
+      + '</div></details>';
   }
   // Split shipping (30 Nov 2026): lines already sent carry sent_at; a line waiting on stock is held.
   function heldItems(o){ return (o.items||[]).filter(function(i){ return !i.sent_at && i.preorder && !landed(i); }); }
@@ -515,6 +586,12 @@
         function(){ note('Copied.'); }, function(){ note('Could not copy \u2014 select it manually.', true); });
       return;
     }
+    var rv = e.target.closest('button[data-reveal]');
+    if (rv) {
+      var f = list.querySelector('[data-shipform="'+rv.getAttribute('data-reveal')+'"]');
+      if (f) { f.classList.toggle('hide'); if (!f.classList.contains('hide')) { var ti = f.querySelector('input[type="text"]'); if (ti) ti.focus(); } }
+      return;
+    }
     var tog = e.target.closest('button[data-toggle-edit]');
     if (tog) {
       var row = list.querySelector('[data-editrow="'+tog.getAttribute('data-toggle-edit')+'"]');
@@ -557,7 +634,7 @@
         if (act === 'review_request') {
           note(j.emailed ? 'Review request sent.' : 'Review request not sent: '+(j.reason||'unknown'));
         } else {
-          var what = act === 'ship' ? 'Marked shipped' : act === 'ship_part' ? 'First parcel recorded (the order stays open for the rest)' : 'Tracking updated';
+          var what = act === 'ship' ? 'Marked shipped' : act === 'ship_part' ? 'Parcel recorded. The order stays open and waits for the rest' : 'Tracking updated';
           note(!j.notified ? (what + ', no email sent.')
              : (j.emailed ? (what + ' and the email is away.')
                           : (what + ', but the email did not send: '+(j.reason||'unknown'))));

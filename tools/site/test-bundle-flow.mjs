@@ -6,9 +6,10 @@ const pg = await b.newPage(); await pg.setViewport({ width: 390, height: 844, is
 const errs = []; pg.on('pageerror', e => errs.push(e.message));
 await pg.goto('http://localhost:3000/product-rear-seat-cover.html', { waitUntil: 'networkidle0' });
 await pg.evaluate(() => localStorage.removeItem('altara-cart'));
-const state = () => pg.evaluate(() => ({ price: document.getElementById('rs-price-now').textContent, btn: document.getElementById('add-to-cart-btn').textContent, when: document.getElementById('fb-when').innerText.replace(/\s+/g, ' '), bnpl: document.getElementById('rs-bnpl').textContent, guarantee: document.getElementById('rs-guarantee').textContent }));
+const state = () => pg.evaluate(() => ({ total: document.getElementById('rs-sum-now').textContent, btn: document.getElementById('add-to-cart-btn').textContent, order: document.getElementById('rs-sum').innerText.replace(/\s+/g, ' '), bnpl: document.getElementById('rs-bnpl').textContent, guarantee: document.getElementById('rs-guarantee').textContent, bar: document.getElementById('satc').innerText.replace(/\s+/g, ' ') }));
 console.log('default:', await state());
 await pg.evaluate(() => document.querySelector('.fb-opt[data-opt="rear"]').click()); console.log('rear only:', await state());
+await pg.evaluate(() => document.querySelector('.fb-opt[data-opt="set"]').click());
 await pg.evaluate(() => document.querySelector('.fb-sw[data-colour="contrast-white"]').click()); console.log('white set:', await state());
 await pg.evaluate(() => document.getElementById('add-to-cart-btn').click()); await new Promise(r => setTimeout(r, 900));
 console.log('cart:', await pg.evaluate(() => localStorage.getItem('altara-cart')));

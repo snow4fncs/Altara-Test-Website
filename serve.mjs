@@ -329,6 +329,12 @@ let mockOrders = [
     items:[{name:'Midnight Black Twin Set (Front & Back Set)',qty:1,price:80.13,set:'front-back'},{name:'Rear Seat Cover (Front & Back Set)',qty:1,price:88.87,set:'front-back',preorder:true,ships:'end of December'}],
     total:169, currency:'aud', status:'paid', stripe_payment_intent:'pi_xxxxFRONTBACK1', tracking_number:null, carrier:null,
     shipped_at:null, label_printed_at:null, review_email_at:null, repeat_email_at:null },
+  // Rear Seat Cover on its own: a pre-order, nothing to send until the batch lands.
+  { id:'o7', created_at:'2026-11-30T04:40:00Z', customer_email:'test.rearonly@example.com', customer_name:'Test Rearonly',
+    shipping_address:{ line1:'2 Test Ave', city:'Cronulla', state:'NSW', postal_code:'2230', country:'AU' },
+    items:[{name:'Rear Seat Cover',qty:1,price:109,preorder:true,ships:'end of December'}],
+    total:109, currency:'aud', status:'paid', stripe_payment_intent:'pi_xxxxREARONLY1', tracking_number:null, carrier:null,
+    shipped_at:null, label_printed_at:null, review_email_at:null, repeat_email_at:null },
 ];
 
 const orderRefFrom = o => orderRef(o.stripe_payment_intent, o.items);

@@ -854,11 +854,20 @@
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"Altara Rear Seat Cover","brand":{"@type":"Brand","name":"Altara"},"sku":"ALT-RS-1","image":["https://www.altaradesign.com/Product%20Photos/opt/rear-pro-studio2-1200.jpg","https://www.altaradesign.com/Product%20Photos/opt/rear-pro-flatlay-1200.jpg"],"description":"Black towelling rear seat cover with embroidered Altara script, headrest straps, seat belt openings and a non-slip backing.","offers":{"@type":"Offer","price":"109.00","priceCurrency":"AUD","availability":"https://schema.org/PreOrder","url":"https://www.altaradesign.com/product-rear-seat-cover.html"}}</script>
   <style>
     /* Rear Seat Cover page only */
-    .rs-pre { display:inline-flex; align-items:center; gap:9px; margin:12px 0 0; font-size:12px; font-weight:500; letter-spacing:.2em; text-transform:uppercase; color:var(--gold); }
-    .rs-pre i { width:6px; height:6px; border-radius:50%; background:var(--gold); }
-    .rs-price { display:flex; align-items:baseline; gap:12px; margin:14px 0 0; }
+    /* The page's own price and status. They do not change with the choice below: the plain page is the Rear Seat
+       Cover at $109, the set landing (?v=set, class v-set on <html>) is the Front & Back Set at $169. */
+    .rs-if-rear { display:contents; }
+    .rs-if-set { display:none; }
+    .v-set .rs-if-set { display:contents; }
+    .v-set .rs-if-rear { display:none; }
+    .rs-price { display:flex; align-items:baseline; gap:10px; margin:2px 0 0; }
     .rs-price b { font-family:'Cormorant Garamond',serif; font-weight:500; font-size:40px; line-height:1; color:var(--cream); letter-spacing:-.01em; }
-    .rs-price span { font-size:13px; letter-spacing:.04em; color:rgba(21,23,25,.62); }
+    .rs-price s { font-size:15px; color:rgba(21,23,25,.45); }
+    .rs-price span span { font-size:13px; letter-spacing:.04em; color:rgba(21,23,25,.62); }
+    .rs-price em { font-style:normal; font-size:13px; font-weight:500; color:#8E6D2D; }
+    .rs-pre { display:flex; align-items:flex-start; gap:9px; margin:14px 0 0; font-size:13.5px; line-height:1.5; color:#151719; }
+    .rs-pre i { width:7px; height:7px; border-radius:50%; background:#151719; margin-top:7px; flex:none; }
+    .alpine .ph-info .rs-lede { margin:10px 0 0; font-size:15px; line-height:1.65; color:#5E6873; max-width:44ch; }
     .rs-list { list-style:none; margin:22px 0 0; padding:0; display:grid; gap:11px; }
     /* shown only to visitors from a Front & Back Set ad (?v=set): what the two front covers are, before the rear cover's list */
     .rs-fronts { display:none; }
@@ -908,53 +917,68 @@
     .rs-set .rs-note { padding:28px 0 0; background:none; }
     @media (max-width: 900px) { .rs-detail-text .rs-detail-copy { grid-template-columns:1fr; padding:56px 16px; } .rs-detail-text .rs-specs { grid-column:1; grid-row:auto; margin-top:28px; } }
 
-    /* ── Front & Back Set chooser (30 Nov 2026) ── */
-    .rs-pre span { line-height: 1.5; }
-    .rs-pre { align-items: flex-start; min-height: 3.1em; } .rs-pre i { margin-top: 6px; flex: none; }
-    .rs-price s { font-size: 15px; color: rgba(21,23,25,.4); margin-left: -2px; }
-    .fb { margin: 26px 0 0; display: grid; gap: 10px; }
-    .fb-opt { display: grid; grid-template-columns: 96px minmax(0,1fr) auto; align-items: center; gap: 16px; width: 100%; min-height: 86px; padding: 12px 18px 12px 12px; background: #fff; border: 1px solid rgba(21,23,25,.14); text-align: left; cursor: pointer; font: inherit; color: inherit; -webkit-tap-highlight-color: transparent; transition: border-color .25s ease, box-shadow .25s ease; }
-    .fb-opt:hover { border-color: rgba(21,23,25,.4); }
-    .fb-opt:focus-visible { outline: 1px solid #151719; outline-offset: 3px; }
-    .fb-opt:active { transform: scale(.995); }
-    .fb-opt.is-on { border-color: #151719; box-shadow: inset 0 0 0 1px #151719; }
-    .fb-img { width: 96px; height: 60px; object-fit: cover; display: block; background: #F1EEE8; }
-    .fb-body { display: grid; gap: 5px; min-width: 0; }
-    .fb-body strong { font-family: 'Cormorant Garamond', serif; font-weight: 500; font-size: 21px; line-height: 1.1; color: #151719; }
-    .fb-tag { font-size: 9.5px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; color: #7A6B57; }
-    .fb-chips { display: flex; flex-wrap: wrap; gap: 5px; }
-    .fb-chip { display: inline-block; padding: 3px 7px; font-size: 10.5px; line-height: 1.3; letter-spacing: .02em; color: rgba(21,23,25,.7); background: #F4F1EB; }
-    .fb-chip-now { color: #fff; background: #151719; }
-    .fb-price { font-family: 'Cormorant Garamond', serif; font-size: 22px; color: #151719; text-align: right; white-space: nowrap; }
-    .fb-price s { display: block; font-family: 'Outfit', sans-serif; font-size: 12px; color: rgba(21,23,25,.4); }
-    .fb-colour { display: grid; gap: 8px; padding: 4px 0 6px; transition: opacity .25s ease; }
-    .fb-colour.is-off { opacity: .45; }
-    .fb-sw.is-gone { opacity: .45; cursor: not-allowed; }
+    /* ── Buy area (1 Dec 2026), built like the front cover pages: a labelled order chooser in the same pack cards,
+       the front colour as its own step, a plain "Your order" summary, and on phones a bar that keeps the button
+       on screen. The fb-opt / fb-sw / fb-colour class names are hooks for the script and the tests. ── */
+    .rs-order { margin:26px 0 0; }
+    .rs-order .pack-opts { gap:12px; }
+    .rs-order .pack-opt { display:block; font:inherit; color:inherit; padding:14px 16px 14px 14px; }
+    .rs-order .pack-opt:focus-visible { outline:1px solid #151719; outline-offset:3px; }
+    .rs-order .pack-opt:active { transform:scale(.995); }
+    .rs-opt-head { display:grid; grid-template-columns:84px minmax(0,1fr); gap:14px; align-items:center; }
+    .rs-opt-img { width:84px; height:56px; object-fit:cover; display:block; background:#F1EEE8; }
+    .rs-order .pack-opt-name { margin-bottom:4px; }
+    .rs-order .pack-opt-price { line-height:1.1; }
+    .rs-order .pack-opt-price .pack-was { font-family:'Outfit',sans-serif; font-size:13px; font-weight:400; color:rgba(21,23,25,.45); margin-right:2px; }
+    .rs-order .pack-opt-list { margin-top:12px; gap:5px; line-height:1.45; }
     /* the front covers alone: offered only to visitors from a Front & Back Set ad (?v=set) */
-    .fb-opt-twin { display: none; }
-    .v-set .fb-opt-twin { display: grid; }
-    .fb-colour-label { font-size: 10px; font-weight: 500; letter-spacing: .2em; text-transform: uppercase; color: rgba(21,23,25,.55); }
-    .fb-sws { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .fb-sw { display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 44px; padding: 10px 12px; background: #fff; border: 1px solid rgba(21,23,25,.16); font: inherit; font-size: 13px; color: #151719; cursor: pointer; white-space: nowrap; -webkit-tap-highlight-color: transparent; transition: border-color .25s ease, box-shadow .25s ease; }
-    .fb-sw:hover { border-color: rgba(21,23,25,.45); }
-    .fb-sw:focus-visible { outline: 1px solid #151719; outline-offset: 2px; }
-    .fb-sw:active { transform: scale(.98); }
-    .fb-sw.is-on { border-color: #151719; box-shadow: inset 0 0 0 1px #151719; }
-    .fb-dot { width: 14px; height: 14px; border-radius: 50%; display: block; flex: none; background: #151719; }
-    .fb-dot-white { box-shadow: inset 0 0 0 2px #fff, 0 0 0 1px rgba(21,23,25,.3); }
-    .fb-when { list-style: none; margin: 20px 0 22px; padding: 16px 18px; background: #FAF9F6; border-left: 2px solid #7A6B57; display: grid; gap: 12px; }
-    .fb-when li { display: grid; grid-template-columns: 124px minmax(0,1fr); gap: 12px; font-size: 13px; line-height: 1.55; color: rgba(21,23,25,.75); }
-    .fb-when b { display: inline-flex; align-items: flex-start; gap: 6px; font-size: 10px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: #7A6B57; padding-top: 3px; }
-    .fb-when li.is-now b { color: #151719; }
-    .fb-when b svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.2; margin-top: -1px; flex: none; }
-    @media (max-width: 480px), (min-width: 769px) and (max-width: 1100px) {
-      .fb-opt { grid-template-columns: 72px minmax(0,1fr) auto; gap: 12px; padding: 10px 14px 10px 10px; }
-      .fb-img { width: 72px; height: 48px; }
-      .fb-body strong { font-size: 19px; }
-      .fb-sw { font-size: 12.5px; padding: 10px 8px; gap: 7px; }
-      .fb-when li { grid-template-columns: 1fr; gap: 2px; }
-    }
-    @media (prefers-reduced-motion: reduce) { .fb-opt, .fb-sw, .fb-colour { transition: none; } .fb-opt:active, .fb-sw:active { transform: none; } }
+    .fb-opt-twin { display:none !important; }
+    .v-set .fb-opt-twin { display:block !important; }
+
+    .fb-colour { margin:24px 0 0; }
+    .fb-colour.is-off { display:none; }                     /* no front covers in the order: nothing to choose */
+    .fb-colour .pi-colorway-header { margin-bottom:10px; }
+    .fb-colour .pi-label { margin-bottom:0; }
+    .fb-sws { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .fb-sw { display:block; padding:0; background:#fff; border:1px solid rgba(21,23,25,.10); font:inherit; color:#151719; text-align:left; cursor:pointer; -webkit-tap-highlight-color:transparent; transition:border-color .25s ease, box-shadow .25s ease; }
+    .fb-sw img { display:block; width:100%; height:72px; object-fit:contain; padding:5px; background:#F4F1EA; }
+    .fb-sw span { display:block; padding:8px 10px 9px; font-size:9.5px; font-weight:500; letter-spacing:.14em; text-transform:uppercase; line-height:1.35; }
+    .fb-sw:hover { border-color:rgba(21,23,25,.45); }
+    .fb-sw:focus-visible { outline:1px solid #151719; outline-offset:2px; }
+    .fb-sw:active { transform:scale(.99); }
+    .fb-sw.is-on { border-color:#151719; box-shadow:inset 0 0 0 1px #151719; }
+    .fb-sw.is-gone { opacity:.45; cursor:not-allowed; }
+    .fb-colour .pi-colnote { margin:10px 0 0; }
+
+    /* Your order: every line of the order, when each part ships, and the total */
+    .rs-sum { margin:24px 0 16px; padding:18px 18px 16px; background:#FAF9F6; border:1px solid rgba(21,23,25,.10); }
+    .rs-sum .pi-label { margin-bottom:14px; }
+    .rs-sum-lines { list-style:none; margin:0; padding:0; display:grid; gap:14px; }
+    .rs-sum-lines li { display:grid; grid-template-columns:30px minmax(0,1fr); column-gap:6px; row-gap:3px; font-size:15px; line-height:1.4; color:#151719; }
+    .rs-sum-lines li[hidden] { display:none; }
+    .rs-sum-qty { font-variant-numeric:tabular-nums; color:#5E6873; }
+    .rs-sum-when { grid-column:2; display:flex; align-items:flex-start; gap:8px; font-size:13px; line-height:1.5; color:#5E6873; }
+    .rs-sum-when i { width:7px; height:7px; border-radius:50%; border:1px solid #151719; margin-top:6px; flex:none; }
+    .rs-sum-when.is-now { color:#151719; }
+    .rs-sum-when.is-now i { background:#151719; }
+    .rs-sum-total { display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin:16px 0 0; padding-top:14px; border-top:1px dashed rgba(21,23,25,.22); font-size:12px; font-weight:500; letter-spacing:.18em; text-transform:uppercase; color:#151719; }
+    .rs-sum-total span:last-child { display:flex; align-items:baseline; gap:8px; letter-spacing:0; text-transform:none; }
+    .rs-sum-total s { font-size:14px; font-weight:400; color:rgba(21,23,25,.45); }
+    .rs-sum-total b { font-family:'Cormorant Garamond',serif; font-weight:500; font-size:30px; line-height:1; letter-spacing:-.01em; }
+    .alpine .ph-info .rs-sum-save { margin:6px 0 0; text-align:right; font-size:13px; font-weight:500; color:#8E6D2D; }
+    .alpine .ph-info .rs-after { margin:0; font-size:13px; line-height:1.6; color:#5E6873; }
+    .rs-after a { color:inherit; text-underline-offset:3px; }
+    .rs-after a:hover { color:#151719; } .rs-after a:focus-visible { outline:1px solid #151719; outline-offset:3px; } .rs-after a:active { opacity:.7; }
+    .ph-info .rs-bnpl { margin:0 0 8px; }
+    .rs-facts-sep { width:100%; height:1px; background:var(--line); margin:26px 0 0; }
+
+    /* phone bar: the long set name may take two lines here, never an ellipsis */
+    .satc-info { min-width:0; }
+    .alpine.page-product-rear-seat-cover .satc-name { max-width:none; white-space:normal; overflow:visible; line-height:1.35; letter-spacing:.06em; }
+    .alpine.page-product-rear-seat-cover .satc-btn { padding:15px 18px; }
+    .satc-btn:hover { background:#2A2D31; } .satc-btn:focus-visible { outline:1px solid #151719; outline-offset:3px; } .satc-btn:active { transform:scale(.98); }
+    @media (max-width: 900px) { .page-product-rear-seat-cover footer { padding-bottom:92px; } }
+    @media (prefers-reduced-motion: reduce) { .fb-sw { transition:none; } .rs-order .pack-opt:active, .fb-sw:active, .satc-btn:active { transform:none; } }
     @media (max-width: 900px) {
       .rs-detail { grid-template-columns:1fr; }
       .rs-detail figure { height:auto; min-height:0; aspect-ratio:4/5; }
@@ -1060,43 +1084,83 @@
       if (main) { main.src = 'Product Photos/opt/set-card-mb-1080.webp'; main.alt = 'The Front and Back Set: two front seat covers and the Rear Seat Cover'; }
     })();
     </script>
-    <p class="rs-pre" id="rs-pre"><i aria-hidden="true"></i><span>Front covers ship now &middot; rear follows end of December</span></p>
-    <p class="rs-price" id="rs-price"><b id="rs-price-now">$169</b><s id="rs-price-was">$198</s><span id="rs-price-note">Front &amp; Back Set &middot; AUD</span></p>
-    <p class="pi-bnpl">or 4 payments of <strong id="rs-bnpl">$42.25</strong> with <span class="bnpl-ap">afterpay</span> or Klarna <span class="bnpl-or">· Zip also available</span></p>
+    <p class="rs-price" id="rs-price"><span class="rs-if-rear"><b>$109</b><span>AUD</span></span><span class="rs-if-set"><b>$169</b><s>$198</s><span>AUD</span><em>Save $29</em></span></p>
+    <p class="rs-pre" id="rs-pre"><i aria-hidden="true"></i><span><span class="rs-if-rear">Pre-order. Ships at the end of December.</span><span class="rs-if-set">Front covers ship now. The Rear Seat Cover follows at the end of December.</span></span></p>
+    <p class="rs-lede"><span class="rs-if-rear">One cover for the whole back seat, in the same black towelling as our front covers.</span><span class="rs-if-set">Two front seat covers and the Rear Seat Cover, in the same black towelling.</span></p>
 
-    <div class="fb" role="radiogroup" aria-label="Choose what to order">
-      <button type="button" class="fb-opt is-on" data-opt="set" role="radio" aria-checked="true">
-        <img class="fb-img" id="fb-img" src="Product Photos/opt/frontback-midnight-black-320.jpg" alt="" width="120" height="75" decoding="async">
-        <span class="fb-body"><span class="fb-tag">The whole car &middot; save $29</span><strong>Front &amp; Back Set</strong>
-          <span class="fb-chips"><span class="fb-chip fb-chip-now">Front covers ship now</span><span class="fb-chip">Rear: pre-order</span></span></span>
-        <span class="fb-price">$169<s>$198</s></span>
-      </button>
-      <div class="fb-colour" id="fb-colour" role="group" aria-label="Front cover colour">
-        <span class="fb-colour-label">Front cover colour</span>
-        <div class="fb-sws">
-          <button type="button" class="fb-sw is-on" data-colour="midnight-black" aria-pressed="true"><i class="fb-dot fb-dot-black"></i>Midnight Black</button>
-          <button type="button" class="fb-sw" data-colour="contrast-white" aria-pressed="false"><i class="fb-dot fb-dot-white"></i>Contrast White</button>
-        </div>
+    <div class="pack-wrap rs-order" id="order">
+      <p class="pi-label" id="rs-order-label">Choose your order</p>
+      <div class="pack-opts fb" role="radiogroup" aria-labelledby="rs-order-label">
+        <button type="button" class="pack-opt fb-opt active" data-opt="set" role="radio" aria-checked="true">
+          <span class="pack-badge">Best value</span>
+          <span class="rs-opt-head">
+            <img class="rs-opt-img" id="fb-img" src="Product Photos/opt/frontback-midnight-black-320.jpg" alt="" width="120" height="75" decoding="async">
+            <span>
+              <span class="pack-opt-name">Front &amp; Back Set &middot; 3 covers</span>
+              <span class="pack-opt-price"><s class="pack-was">$198</s> $169 <span class="pack-opt-currency">AUD</span></span>
+            </span>
+          </span>
+          <ul class="pack-opt-list">
+            <li>Two front seat covers, ship now</li>
+            <li>The Rear Seat Cover, follows end of December</li>
+            <li>Save $29 &middot; free Australia Post shipping, tracked</li>
+          </ul>
+        </button>
+        <button type="button" class="pack-opt fb-opt fb-opt-twin" data-opt="twin" role="radio" aria-checked="false">
+          <span class="rs-opt-head">
+            <img class="rs-opt-img" id="fb-img-twin" src="Product Photos/opt/twin-set-midnight-black-320.jpg" alt="" width="120" height="75" loading="lazy" decoding="async">
+            <span>
+              <span class="pack-opt-name">Front covers &middot; 2 covers</span>
+              <span class="pack-opt-price">$89 <span class="pack-opt-currency">AUD</span></span>
+            </span>
+          </span>
+          <ul class="pack-opt-list">
+            <li>Both front seats, ship now</li>
+            <li>No Rear Seat Cover</li>
+          </ul>
+        </button>
+        <button type="button" class="pack-opt fb-opt" data-opt="rear" role="radio" aria-checked="false">
+          <span class="rs-opt-head">
+            <img class="rs-opt-img" src="Product Photos/opt/rear-pro-studio2-wide-480.jpg" srcset="Product Photos/opt/rear-pro-studio2-wide-480.jpg 480w, Product Photos/opt/rear-pro-studio2-wide-960.jpg 960w" sizes="84px" alt="" width="120" height="75" decoding="async">
+            <span>
+              <span class="pack-opt-name">Rear Seat Cover &middot; 1 cover</span>
+              <span class="pack-opt-price">$109 <span class="pack-opt-currency">AUD</span></span>
+            </span>
+          </span>
+          <ul class="pack-opt-list">
+            <li>The back seat only, no front covers</li>
+            <li>Pre-order, ships end of December</li>
+          </ul>
+        </button>
       </div>
-      <button type="button" class="fb-opt fb-opt-twin" data-opt="twin" role="radio" aria-checked="false">
-        <img class="fb-img" id="fb-img-twin" src="Product Photos/opt/twin-set-midnight-black-320.jpg" alt="" width="120" height="75" loading="lazy" decoding="async">
-        <span class="fb-body"><strong>Front covers only</strong><span class="fb-chips"><span class="fb-chip fb-chip-now">Two covers &middot; ship now</span></span></span>
-        <span class="fb-price">$89</span>
-      </button>
-      <button type="button" class="fb-opt" data-opt="rear" role="radio" aria-checked="false">
-        <img class="fb-img" src="Product Photos/opt/rear-pro-studio2-wide-480.jpg" srcset="Product Photos/opt/rear-pro-studio2-wide-480.jpg 480w, Product Photos/opt/rear-pro-studio2-wide-960.jpg 960w" sizes="96px" alt="" width="120" height="75" decoding="async">
-        <span class="fb-body"><strong>Rear Seat Cover</strong><span class="fb-chips"><span class="fb-chip">Pre-order &middot; ships end of December</span></span></span>
-        <span class="fb-price">$109</span>
-      </button>
     </div>
 
-    <ol class="fb-when" id="fb-when" aria-label="How it arrives" aria-live="polite">
-      <li class="is-now"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"/></svg>Ships now</b><span id="fb-when-1">Your two Midnight Black front covers, from Sydney, same day on weekdays.</span></li>
-      <li><b>End of December</b><span id="fb-when-2">The Rear Seat Cover (pre-order) follows in a second parcel, at no extra cost.</span></li>
-    </ol>
+    <div class="fb-colour" id="fb-colour" role="group" aria-labelledby="fb-colour-label">
+      <div class="pi-colorway-header">
+        <p class="pi-label" id="fb-colour-label">Front cover colour</p>
+        <div class="pi-viewing-indicator"><span class="pi-viewing-dot"></span><span class="pi-viewing-name" id="fb-colour-name">Midnight Black</span></div>
+      </div>
+      <div class="fb-sws">
+        <button type="button" class="fb-sw is-on" data-colour="midnight-black" aria-pressed="true"><img src="Product Photos/opt/img7-320.jpg" alt="" width="320" height="320" loading="lazy" decoding="async"><span>Midnight Black</span></button>
+        <button type="button" class="fb-sw" data-colour="contrast-white" aria-pressed="false"><img src="Product Photos/opt/img1-320.jpg" alt="" width="320" height="320" loading="lazy" decoding="async"><span>Contrast White</span></button>
+      </div>
+      <p class="pi-colnote">Both are the same black cover. The difference is the piping on the front covers: black, or white.</p>
+    </div>
 
-    <button class="pi-add" id="add-to-cart-btn" type="button">Add the set &middot; $169</button>
-    <p class="rs-ship"><span id="rs-refund">Full refund on the Rear Seat Cover any time before it leaves.<br></span>Delivered free with Australia Post &middot; <a href="returns.html" style="color:inherit" id="rs-guarantee">60-day fit guarantee</a></p>
+    <div class="rs-sum" id="rs-sum" aria-live="polite">
+      <p class="pi-label">Your order</p>
+      <ul class="rs-sum-lines">
+        <li id="rs-sum-front"><span class="rs-sum-qty">2 &times;</span><span>Front seat cover, <span id="rs-sum-colour">Midnight Black</span></span><span class="rs-sum-when is-now"><i aria-hidden="true"></i><span>Ships now from Sydney</span></span></li>
+        <li id="rs-sum-rear"><span class="rs-sum-qty">1 &times;</span><span>Rear Seat Cover</span><span class="rs-sum-when"><i aria-hidden="true"></i><span id="rs-sum-rear-when">Pre-order. Follows at the end of December in a second parcel, at no extra cost.</span></span></li>
+      </ul>
+      <p class="rs-sum-total"><span>Total</span><span><s id="rs-sum-was">$198</s><b id="rs-sum-now">$169</b></span></p>
+      <p class="rs-sum-save" id="rs-sum-save">You save $29 &middot; free shipping</p>
+    </div>
+
+    <button class="pi-add" id="add-to-cart-btn" type="button">Add to cart &middot; $169</button>
+    <p class="pi-bnpl rs-bnpl">or 4 payments of <strong id="rs-bnpl">$42.25</strong> with <span class="bnpl-ap">afterpay</span> or Klarna <span class="bnpl-or">· Zip also available</span></p>
+    <p class="rs-after"><span id="rs-refund">Full refund on the Rear Seat Cover any time before it ships. </span><a href="returns.html" id="rs-guarantee">60-day fit guarantee</a>.</p>
+    <div class="rs-facts-sep"></div>
 
     <div class="rs-fronts">
       <p class="rs-fronts-h">The two front covers</p>
@@ -1117,6 +1181,14 @@
       <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"/></svg><span>Embroidered Altara script</span></li>
     </ul>
   </div>
+</div>
+
+<div class="satc" id="satc" aria-hidden="true">
+  <div class="satc-info">
+    <span class="satc-name" id="satc-name">Front &amp; Back Set &middot; Midnight Black</span>
+    <span class="satc-price" id="satc-price">$169</span>
+  </div>
+  <button type="button" class="satc-btn" id="satc-btn">Add to cart</button>
 </div>
 
 <section class="rs-detail rs-detail-text" aria-label="Details">
@@ -1149,7 +1221,7 @@
 <div class="rs-set">
   <p class="rs-ey">The full set</p>
   <h2 class="rs-h">Front and back,<br><em>in the same towelling.</em></h2>
-  <div class="rs-set-ctas"><a class="btn-primary" href="product-midnight-black.html">Front covers &middot; two for $89</a><a class="btn-ghost" href="#top">Rear Seat Cover &middot; $109</a></div>
+  <div class="rs-set-ctas"><a class="btn-primary" href="#order" data-pick="set">Front &amp; Back Set &middot; $169</a><a class="btn-ghost" href="#order" data-pick="rear">Rear Seat Cover only &middot; $109</a></div>
 </div>
 
 
@@ -1236,52 +1308,67 @@
       if (main && t.dataset.src) { main.src = t.dataset.src; var im = t.querySelector('img'); if (im) main.alt = im.alt; }
     });
   });
-  // Pre-order: one tap adds the Rear Seat Cover and opens the cart (alpine.js keeps the cart and the pixel event).
-  var btn = document.getElementById('add-to-cart-btn');
-  // Front & Back Set chooser: the set (a front Twin Set in either colour + the Rear Seat Cover, $169) or the rear alone.
+  // The order chooser. Three possible orders: the Front & Back Set (a front Twin Set in either colour plus the Rear
+  // Seat Cover, $169), the Rear Seat Cover alone ($109), and, for set-ad visitors only, the front covers alone ($89).
+  // paint() keeps every place that names the order in step: the cards, the colour step, "Your order", the button,
+  // the payment line and the phone bar. alpine.js keeps the cart and the pixel event.
+  var btn = document.getElementById('add-to-cart-btn'), bar = document.getElementById('satc'), barBtn = document.getElementById('satc-btn');
   var opt = 'set', colour = 'midnight-black';
   var $ = function (q) { return document.querySelector(q); };
   var NAME = { 'midnight-black': 'Midnight Black', 'contrast-white': 'Contrast White' };
   function paint() {
     var set = opt === 'set', twin = opt === 'twin', fronts = set || twin, price = set ? 169 : twin ? 89 : 109;
-    document.querySelectorAll('.fb-opt').forEach(function (o) { var on = o.dataset.opt === opt; o.classList.toggle('is-on', on); o.setAttribute('aria-checked', on ? 'true' : 'false'); });
+    document.querySelectorAll('.fb-opt').forEach(function (o) { var on = o.dataset.opt === opt; o.classList.toggle('active', on); o.setAttribute('aria-checked', on ? 'true' : 'false'); });
     document.querySelectorAll('.fb-sw').forEach(function (w) { var on = fronts && w.dataset.colour === colour; w.classList.toggle('is-on', on); w.setAttribute('aria-pressed', on ? 'true' : 'false'); });
     $('#fb-colour').classList.toggle('is-off', !fronts);
+    $('#fb-colour-name').textContent = NAME[colour];
     $('#fb-img').src = 'Product Photos/opt/frontback-' + colour + '-320.jpg';
     $('#fb-img-twin').src = 'Product Photos/opt/twin-set-' + colour + '-320.jpg';
-    $('#rs-price-now').textContent = '$' + price;
-    $('#rs-price-was').textContent = set ? '$198' : '';
-    $('#rs-price-note').innerHTML = set ? 'Front &amp; Back Set &middot; AUD' : twin ? 'Two front covers &middot; AUD' : 'AUD';
+    // Your order
+    $('#rs-sum-front').hidden = !fronts;
+    $('#rs-sum-rear').hidden = twin;
+    $('#rs-sum-colour').textContent = NAME[colour];
+    $('#rs-sum-rear-when').textContent = set ? 'Pre-order. Follows at the end of December in a second parcel, at no extra cost.' : 'Pre-order. Ships at the end of December, with tracking.';
+    $('#rs-sum-was').textContent = set ? '$198' : '';
+    $('#rs-sum-now').textContent = '$' + price;
+    $('#rs-sum-save').innerHTML = set ? 'You save $29 &middot; free shipping' : 'Free shipping';
+    // under the button
     $('#rs-bnpl').textContent = '$' + (price / 4).toFixed(2);
-    $('#rs-guarantee').textContent = (fronts ? '60' : '30') + '-day fit guarantee';
-    $('#rs-pre span').innerHTML = set ? 'Front covers ship now &middot; rear follows end of December' : twin ? 'In stock &middot; ships now from Sydney' : 'Pre-order &middot; ships end of December';
-    var w = $('#fb-when'), li = w.querySelectorAll('li');
-    li[0].classList.toggle('is-now', fronts);
-    li[0].querySelector('b').innerHTML = fronts ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"/></svg>Ships now' : 'Today';
-    $('#fb-when-1').textContent = fronts ? 'Your two ' + NAME[colour] + ' front covers, from Sydney, same day on weekdays.' : 'Your pre-order is reserved. Full refund any time before it ships.';
-    $('#fb-when-2').textContent = set ? 'The Rear Seat Cover (pre-order) follows in a second parcel, at no extra cost.' : twin ? 'Want the back seat covered too? Choose the set above: the Rear Seat Cover follows at the end of December.' : 'The Rear Seat Cover ships the day the batch lands, with tracking.';
-    li[1].querySelector('b').textContent = twin ? 'The back seat' : 'End of December';
     $('#rs-refund').hidden = twin;
-    btn.innerHTML = set ? 'Add the set &middot; $169' : twin ? 'Add two front covers &middot; $89' : 'Pre-order &middot; $109';
+    $('#rs-refund').textContent = set ? 'Full refund on the Rear Seat Cover any time before it ships. ' : 'Full refund any time before it ships. ';
+    $('#rs-guarantee').textContent = (fronts ? '60' : '30') + '-day fit guarantee';
+    btn.innerHTML = set ? 'Add to cart &middot; $169 &middot; Save $29' : twin ? 'Add to cart &middot; $89' : 'Pre-order &middot; $109';
+    // phone bar
+    $('#satc-name').innerHTML = set ? 'Front &amp; Back Set &middot; ' + NAME[colour] : twin ? 'Front covers &middot; ' + NAME[colour] : 'Rear Seat Cover &middot; pre-order';
+    $('#satc-price').innerHTML = set ? '<span class="satc-save">SAVE $29</span><s style="opacity:.6;font-size:0.85em">$198</s> <strong>$169</strong>' : '<strong>$' + price + '</strong>';
+    barBtn.textContent = opt === 'rear' ? 'Pre-order' : 'Add to cart';
   }
   document.querySelectorAll('.fb-opt').forEach(function (o) { o.addEventListener('click', function () { opt = o.dataset.opt; paint(); }); });
-  document.querySelectorAll('.fb-sw').forEach(function (w) { w.addEventListener('click', function () { colour = w.dataset.colour; if (opt === 'rear') opt = 'set'; paint(); }); });
+  document.querySelectorAll('.fb-sw').forEach(function (w) { w.addEventListener('click', function () { if (w.disabled) return; colour = w.dataset.colour; paint(); }); });
   if (/[?&]only=rear/.test(location.search)) opt = 'rear';
+  var cq = /[?&]c=(midnight-black|contrast-white)\b/.exec(location.search); if (cq) colour = cq[1];   // set links from a front cover page carry its colour
   paint();
   // A front colour that is sold out cannot ship now, so it cannot be chosen here either (same signal the front pages use).
   try { fetch('/api/stock-level').then(function (r) { return r.json(); }).then(function (j) {
     var gone = Object.keys(NAME).filter(function (c) { return j && j[c] && j[c].status === 'out'; });
     if (!gone.length || gone.length === Object.keys(NAME).length) return;
-    gone.forEach(function (c) { var w = document.querySelector('.fb-sw[data-colour="' + c + '"]'); if (w) { w.disabled = true; w.classList.add('is-gone'); w.setAttribute('aria-disabled', 'true'); w.lastChild.textContent = NAME[c] + ' \u00b7 sold out'; } });
+    gone.forEach(function (c) { var w = document.querySelector('.fb-sw[data-colour="' + c + '"]'); if (w) { w.disabled = true; w.classList.add('is-gone'); w.setAttribute('aria-disabled', 'true'); w.querySelector('span').textContent = NAME[c] + ' · sold out'; } });
     if (gone.indexOf(colour) > -1) { colour = Object.keys(NAME).filter(function (c) { return gone.indexOf(c) < 0; })[0]; paint(); }
   }).catch(function () {}); } catch (e) {}
-  (function lockWhen() {
-    var w = document.getElementById('fb-when'); if (!w) return;
-    function measure() { var keep = opt; w.style.minHeight = ''; opt = 'set'; paint(); var h1 = w.offsetHeight; opt = 'rear'; paint(); var h2 = w.offsetHeight; var h3 = 0; if (document.documentElement.classList.contains('v-set')) { opt = 'twin'; paint(); h3 = w.offsetHeight; } opt = keep; paint(); w.style.minHeight = Math.max(h1, h2, h3) + 'px'; }
-    measure(); var t; window.addEventListener('resize', function () { clearTimeout(t); t = setTimeout(measure, 150); });
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(measure);
-  })();
-  btn.addEventListener('click', function(){ if (window.alpineAdd) window.alpineAdd(opt === 'set' ? 'frontback-' + colour : opt === 'twin' ? colour + '-twin' : 'rear-seat-cover', 1, 'pdp'); });
+  function add() { if (window.alpineAdd) window.alpineAdd(opt === 'set' ? 'frontback-' + colour : opt === 'twin' ? colour + '-twin' : 'rear-seat-cover', 1, 'pdp'); }
+  btn.addEventListener('click', add);
+  barBtn.addEventListener('click', add);
+  // Phone bar: on screen whenever the main button is not, as on the front cover pages.
+  if ('IntersectionObserver' in window) new IntersectionObserver(function (en) {
+    var vis = en[0].isIntersecting; bar.classList.toggle('show', !vis); bar.setAttribute('aria-hidden', String(vis));
+  }, { threshold: 0.5 }).observe(btn);
+  // The two buttons at the foot of the page choose an order and return to the chooser.
+  document.querySelectorAll('[data-pick]').forEach(function (a) { a.addEventListener('click', function (e) {
+    e.preventDefault(); opt = a.getAttribute('data-pick'); paint();
+    var o = document.getElementById('order'), navH = (document.getElementById('nav') || {}).offsetHeight || 0;
+    var y = o.getBoundingClientRect().top + window.pageYOffset - navH - 56;
+    window.scrollTo({ top: y, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }); });
 })();
   try { const c=JSON.parse(localStorage.getItem('altara-cart')||'{"items":[]}'); const n=(c.items||[]).reduce((s,i)=>s+(i.qty||1),0); const b=document.getElementById('cart-badge'); if(b&&n>0){b.textContent=n;b.classList.add('show');} } catch(e){}
   (function(){
