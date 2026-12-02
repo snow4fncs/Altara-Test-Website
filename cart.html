@@ -1316,7 +1316,7 @@
 
       const canonImg = id => {
         id = String(id);
-        if (id === 'rear-seat-cover') return 'Product Photos/opt/rear-pro-studio2-320.jpg';
+        if (id === 'rear-seat-cover') return 'Product Photos/opt/rear-pro-sq-480.jpg';
         if (/^frontback-/.test(id)) return 'Product Photos/opt/' + id + '-320.jpg';
         if (/-twin$/.test(id)) return id.indexOf('contrast-white') === 0
           ? 'Product Photos/opt/twin-set-contrast-white-320.jpg'
@@ -1392,16 +1392,17 @@
       }
       var rm = document.getElementById('promo-remove');
       if (rm) rm.addEventListener('click', function (e) { e.preventDefault(); setPromo(null); var pin = document.getElementById('promo-input'); if (pin) pin.value = ''; renderCart(); });
-      const shipping = afterDiscount >= FREE_SHIP ? 0 : SHIP_RATE;
+      const shipBase = subtotal - bundle.discount;         // free shipping is judged before any code, exactly as checkout does
+      const shipping = shipBase >= FREE_SHIP ? 0 : SHIP_RATE;
 
       // Progress to free shipping - same bar as the drawer, same maths.
       const prog = document.getElementById('cp-prog');
       if (prog) {
         prog.style.display = '';
-        document.getElementById('cp-prog-fill').style.width = Math.min(100, afterDiscount / FREE_SHIP * 100) + '%';
+        document.getElementById('cp-prog-fill').style.width = Math.min(100, shipBase / FREE_SHIP * 100) + '%';
         const pl = document.getElementById('cp-prog-label');
         if (shipping === 0) { prog.classList.add('done'); pl.innerHTML = '&#10003; Free shipping unlocked'; }
-        else { prog.classList.remove('done'); pl.innerHTML = 'Add <strong>' + fmt(FREE_SHIP - afterDiscount) + '</strong> more for free shipping'; }
+        else { prog.classList.remove('done'); pl.innerHTML = 'Add <strong>' + fmt(FREE_SHIP - shipBase) + '</strong> more for free shipping'; }
       }
 
       subtotalEl.textContent = fmt(subtotal);
@@ -1436,7 +1437,7 @@
         if (threshMsg) threshMsg.style.display = 'none';
       } else {
         shipEl.textContent = fmt(shipping); shipEl.classList.remove('free');
-        if (threshMsg) { threshMsg.innerHTML = 'Add <em>$' + (FREE_SHIP - afterDiscount).toFixed(0) + '</em> more for free shipping'; threshMsg.style.display = 'block'; }
+        if (threshMsg) { threshMsg.innerHTML = 'Add <em>$' + (FREE_SHIP - shipBase).toFixed(0) + '</em> more for free shipping'; threshMsg.style.display = 'block'; }
       }
       totalEl.textContent = fmt(afterDiscount + shipping);
 
@@ -1445,6 +1446,17 @@
       (function(){
         var slot = document.getElementById('xsell-slot');
         if (!slot) return;
+        // First choice: complete the car at the Front & Back Set price (alpine.js 2a). A Twin Set is offered the
+        // Rear Seat Cover for +$80, a Rear Seat Cover the front pair for +$60, both together the set price.
+        var so = window.alpineSetOffer ? window.alpineSetOffer(cart) : null;
+        if (so) {
+          slot.innerHTML = '<div class="xsell"><img src="' + so.image + '" alt="">'
+            + '<div class="xsell-info"><span class="xsell-k">' + so.label + '</span>'
+            + '<span class="xsell-n">' + so.name + ' <strong>' + so.price + '</strong>' + (so.was ? ' <s style="opacity:.6;font-weight:400">' + so.was + '</s>' : '') + '</span><span class="xsell-p" style="display:block;line-height:1.5;margin-top:3px">' + so.note + '</span></div>'
+            + '<button type="button" class="xsell-btn" id="xsell-add">' + (so.kind === 'merge' ? 'Apply' : 'Add') + '</button></div>';
+          document.getElementById('xsell-add').addEventListener('click', function(){ if (window.alpineTakeSetOffer('cart')) renderCart(); });
+          return;
+        }
         var has = function(prefix){ return cart.items.some(function(i){ return i.id.indexOf(prefix) === 0; }); };
         var offer = null;
         if (has('midnight-black') && !has('contrast-white'))
@@ -1797,5 +1809,6 @@
 })();
 </script>
   <script src="/alpine.js" defer></script>
+  <script>document.addEventListener('DOMContentLoaded', function(){ if (window.alpineSetOffer && typeof renderCart === 'function') renderCart(); });</script>
 </body>
 </html>

@@ -768,11 +768,13 @@
     /* cross-sell */
     .cd-x { border: 1px solid rgba(122,107,87,0.4); background: rgba(185,170,152,0.081);
       padding: 12px 14px; margin: 16px 0 4px; display: flex; gap: 12px; align-items: center; }
-    .cd-x img { width: 46px; height: 46px; object-fit: contain; background: var(--bg-3); }
+    .cd-x img { width: 60px; height: 60px; object-fit: contain; background: var(--bg-3); flex: none; }
     .cd-x-info { flex: 1; min-width: 0; }
     .cd-x-k { display: block; font-size: 12px; font-weight: 600; letter-spacing: 0.16em;
       text-transform: uppercase; color: var(--gold); margin-bottom: 2px; }
     .cd-x-n { font-size: 12px; color: var(--cream); line-height: 1.35; }
+    .cd-x-n b { font-weight: 600; } .cd-x-n s { opacity: .6; }
+    .cd-x-note { display: block; margin-top: 3px; font-size: 12px; line-height: 1.45; opacity: .75; }
     .cd-x-add { background: var(--gold); color: var(--bg); border: none; cursor: pointer;
       font-family: 'Outfit', sans-serif; font-size: 12px; font-weight: 700; letter-spacing: 0.12em;
       text-transform: uppercase; padding: 9px 14px; }
@@ -1789,6 +1791,8 @@
   var $ = function (id) { return document.getElementById(id); };
   var drawer = $('cd'), overlay = $('cd-overlay');
   function canonImg(id){ id=String(id);
+    if(id==='rear-seat-cover') return 'Product Photos/opt/rear-pro-sq-480.jpg';
+    if(/^frontback-/.test(id)) return 'Product Photos/opt/'+id+'-320.jpg';
     if(/-twin$/.test(id)) return id.indexOf('contrast-white')===0 ? 'Product Photos/opt/twin-set-contrast-white-320.jpg' : 'Product Photos/opt/twin-set-midnight-black-320.jpg';
     return id.indexOf('contrast-white')===0 ? 'Product Photos/opt/img1-320.jpg' : 'Product Photos/opt/img7-320.jpg'; }
   if (!drawer) return;
@@ -1801,7 +1805,7 @@
     var b=document.getElementById('cart-badge'); if(b){ b.textContent=n; b.classList.toggle('show', n>0); } }
   function fmt(n){ return '$' + n.toFixed(2); }
   function promo(){ try { return JSON.parse(localStorage.getItem(PROMO_KEY)) || null; } catch(e){ return null; } }
-  function bundleDisc(c){ var singles=c.items.filter(function(i){return !/-twin$/.test(i.id);}).reduce(function(n,i){return n+i.qty;},0); var twins=c.items.filter(function(i){return /-twin$/.test(i.id);}).reduce(function(n,i){return n+i.qty;},0); return Math.floor(singles/2)*PAIR_SAVE + Math.floor((Math.floor(singles/2)+twins)/2)*TWINPAIR_SAVE; }
+  function bundleDisc(c){ var singles=c.items.filter(function(i){return /^(midnight-black|contrast-white)$/.test(i.id);}).reduce(function(n,i){return n+i.qty;},0); var twins=c.items.filter(function(i){return /-twin$/.test(i.id);}).reduce(function(n,i){return n+i.qty;},0); return Math.floor(singles/2)*PAIR_SAVE + Math.floor((Math.floor(singles/2)+twins)/2)*TWINPAIR_SAVE; }
   function promoAmt(p, base){ if(!p) return 0;
     if (p.minimum && base < p.minimum) return 0;
     var d = p.amount_off ? Number(p.amount_off) : base*(Number(p.percent_off)||0)/100;
@@ -1842,18 +1846,19 @@
     var p = promo();
     var pd = promoAmt(p, subtotal - bd);
     var after = subtotal - bd - pd;
-    var ship = after >= FREE_SHIP ? 0 : SHIP_RATE;
+    var shipBase = subtotal - bd;                          // free shipping is judged before any code, exactly as checkout does
+    var ship = shipBase >= FREE_SHIP ? 0 : SHIP_RATE;
     var total = after + ship;
 
     // progress to free shipping
     var prog = $('cd-prog'), fill = $('cd-prog-fill'), label = $('cd-prog-label');
-    var pct = Math.min(100, after / FREE_SHIP * 100);
+    var pct = Math.min(100, shipBase / FREE_SHIP * 100);
     fill.style.width = pct + '%';
     var hasTwin = c.items.some(function(i){ return /-twin$/.test(i.id); });
     if (ship === 0) { prog.classList.add('done');
       label.innerHTML = '&#10003; Free shipping unlocked' + (hasTwin ? ' &middot; 60-day guarantee' : ''); }
     else { prog.classList.remove('done');
-      label.innerHTML = 'Add <strong>' + fmt(FREE_SHIP - after) + '</strong> more for free shipping'; }
+      label.innerHTML = 'Add <strong>' + fmt(FREE_SHIP - shipBase) + '</strong> more for free shipping'; }
 
     // items
     $('cd-items').innerHTML = c.items.map(function(i){
@@ -1868,6 +1873,19 @@
         + '</div>';
     }).join('');
 
+    // Add-on offer. First choice: complete the car at the Front & Back Set price (alpine.js 2a): a Twin Set is
+    // offered the Rear Seat Cover for +$80. Otherwise the older offer below (the other colourway, or a second pair).
+    var so = window.alpineSetOffer ? window.alpineSetOffer(c) : null;
+    if (so) {
+      $('cd-x-slot').innerHTML = '<div class="cd-x"><img src="'+esc(so.image)+'" alt="">'
+        + '<div class="cd-x-info"><span class="cd-x-k">'+esc(so.label)+'</span>'
+        + '<span class="cd-x-n">'+esc(so.name)+' &middot; <b>'+esc(so.price)+'</b>'+(so.was ? ' <s>'+esc(so.was)+'</s>' : '')+'</span>'
+        + '<span class="cd-x-note">'+esc(so.note)+'</span></div>'
+        + '<button type="button" class="cd-x-add" id="cd-x-add">'+esc(so.cta)+'</button></div>';
+      $('cd-x-add').addEventListener('click', function(){ if (window.alpineTakeSetOffer('pdp-drawer')) { save(cart()); paint(); } });
+    } else if (c.items.some(function(i){ return /^frontback-/.test(i.id); })) {
+      $('cd-x-slot').innerHTML = '';   // the car is complete: no further add-on (the cart page does the same)
+    } else {
     // cross-sell: the colourway they don't have, else back row
     var has = function(pre){ return c.items.some(function(i){ return i.id.indexOf(pre)===0; }); };
     var offer = null;
@@ -1903,6 +1921,7 @@
       save(c2); paint();
       if (typeof fbq==='function') fbq('track','AddToCart',{content_ids:[offer.id],content_name:offer.name,value:offer.price,currency:'AUD'});
     });
+    }   // end of the older offer
 
     // promo message
     var msg = $('cd-promo-msg');

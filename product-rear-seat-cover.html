@@ -858,6 +858,14 @@
        Cover at $109, the set landing (?v=set, class v-set on <html>) is the Front & Back Set at $169. */
     .rs-if-rear { display:contents; }
     .rs-if-set { display:none; }
+    /* Add-on view (?addon=<order>, class v-addon on <html>): the Rear Seat Cover at the set price for someone who
+       has just bought front covers. One choice, one price, straight to payment. */
+    .rs-if-addon { display:none; }
+    .v-addon .rs-if-addon { display:contents; }
+    .v-addon .rs-if-rear, .v-addon .rs-if-set { display:none; }
+    .v-addon .fb-opt[data-opt="set"], .v-addon .fb-opt-twin { display:none !important; }
+    .rs-addon-err { margin:10px 0 0; font-size:13.5px; line-height:1.5; color:#9e3b34; }
+    .rs-addon-err[hidden] { display:none; }
     .v-set .rs-if-set { display:contents; }
     .v-set .rs-if-rear { display:none; }
     .rs-price { display:flex; align-items:baseline; gap:10px; margin:2px 0 0; }
@@ -1084,9 +1092,9 @@
       if (main) { main.src = 'Product Photos/opt/set-card-mb-1080.webp'; main.alt = 'The Front and Back Set: two front seat covers and the Rear Seat Cover'; }
     })();
     </script>
-    <p class="rs-price" id="rs-price"><span class="rs-if-rear"><b>$109</b><span>AUD</span></span><span class="rs-if-set"><b>$169</b><s>$198</s><span>AUD</span><em>Save $29</em></span></p>
-    <p class="rs-pre" id="rs-pre"><i aria-hidden="true"></i><span><span class="rs-if-rear">Pre-order. Ships at the end of December.</span><span class="rs-if-set">Front covers ship now. The Rear Seat Cover follows at the end of December.</span></span></p>
-    <p class="rs-lede"><span class="rs-if-rear">One cover for the whole back seat, in the same black towelling as our front covers.</span><span class="rs-if-set">Two front seat covers and the Rear Seat Cover, in the same black towelling.</span></p>
+    <p class="rs-price" id="rs-price"><span class="rs-if-rear"><b>$109</b><span>AUD</span></span><span class="rs-if-set"><b>$169</b><s>$198</s><span>AUD</span><em>Save $29</em></span><span class="rs-if-addon"><b id="rs-addon-price">$80</b><s id="rs-addon-was">$109</s><span>AUD</span><em>Your price</em></span></p>
+    <p class="rs-pre" id="rs-pre"><i aria-hidden="true"></i><span><span class="rs-if-rear">Pre-order. Ships at the end of December.</span><span class="rs-if-set">Front covers ship now. The Rear Seat Cover follows at the end of December.</span><span class="rs-if-addon">Your price as a front cover customer, until <span id="rs-addon-until"></span>. Pre-order: ships at the end of December.</span></span></p>
+    <p class="rs-lede"><span class="rs-if-rear">One cover for the whole back seat, in the same black towelling as our front covers.</span><span class="rs-if-set">Two front seat covers and the Rear Seat Cover, in the same black towelling.</span><span class="rs-if-addon">One cover for the whole back seat, in the same black towelling as the front covers you ordered.</span></p>
 
     <div class="pack-wrap rs-order" id="order">
       <p class="pi-label" id="rs-order-label">Choose your order</p>
@@ -1124,7 +1132,7 @@
             <img class="rs-opt-img" src="Product Photos/opt/rear-pro-studio2-wide-480.jpg" srcset="Product Photos/opt/rear-pro-studio2-wide-480.jpg 480w, Product Photos/opt/rear-pro-studio2-wide-960.jpg 960w" sizes="84px" alt="" width="120" height="75" decoding="async">
             <span>
               <span class="pack-opt-name">Rear Seat Cover &middot; 1 cover</span>
-              <span class="pack-opt-price">$109 <span class="pack-opt-currency">AUD</span></span>
+              <span class="pack-opt-price" id="fb-rear-price">$109 <span class="pack-opt-currency">AUD</span></span>
             </span>
           </span>
           <ul class="pack-opt-list">
@@ -1158,6 +1166,7 @@
     </div>
 
     <button class="pi-add" id="add-to-cart-btn" type="button">Add to cart &middot; $169</button>
+    <p class="rs-addon-err" id="rs-addon-err" role="alert" hidden></p>
     <p class="pi-bnpl rs-bnpl">or 4 payments of <strong id="rs-bnpl">$42.25</strong> with <span class="bnpl-ap">afterpay</span> or Klarna <span class="bnpl-or">· Zip also available</span></p>
     <p class="rs-after"><span id="rs-refund">Full refund on the Rear Seat Cover any time before it ships. </span><a href="returns.html" id="rs-guarantee">60-day fit guarantee</a>.</p>
     <div class="rs-facts-sep"></div>
@@ -1314,10 +1323,11 @@
   // the payment line and the phone bar. alpine.js keeps the cart and the pixel event.
   var btn = document.getElementById('add-to-cart-btn'), bar = document.getElementById('satc'), barBtn = document.getElementById('satc-btn');
   var opt = 'set', colour = 'midnight-black';
+  var addonFor = (/[?&]addon=(cs_(?:live|test)_[A-Za-z0-9]+)/.exec(location.search) || [])[1] || '', addon = null;   // see "Add-on view" below
   var $ = function (q) { return document.querySelector(q); };
   var NAME = { 'midnight-black': 'Midnight Black', 'contrast-white': 'Contrast White' };
   function paint() {
-    var set = opt === 'set', twin = opt === 'twin', fronts = set || twin, price = set ? 169 : twin ? 89 : 109;
+    var set = opt === 'set', twin = opt === 'twin', fronts = set || twin, price = set ? 169 : twin ? 89 : addon ? addon.price : 109;
     document.querySelectorAll('.fb-opt').forEach(function (o) { var on = o.dataset.opt === opt; o.classList.toggle('active', on); o.setAttribute('aria-checked', on ? 'true' : 'false'); });
     document.querySelectorAll('.fb-sw').forEach(function (w) { var on = fronts && w.dataset.colour === colour; w.classList.toggle('is-on', on); w.setAttribute('aria-pressed', on ? 'true' : 'false'); });
     $('#fb-colour').classList.toggle('is-off', !fronts);
@@ -1329,18 +1339,24 @@
     $('#rs-sum-rear').hidden = twin;
     $('#rs-sum-colour').textContent = NAME[colour];
     $('#rs-sum-rear-when').textContent = set ? 'Pre-order. Follows at the end of December in a second parcel, at no extra cost.' : 'Pre-order. Ships at the end of December, with tracking.';
-    $('#rs-sum-was').textContent = set ? '$198' : '';
+    $('#rs-sum-was').textContent = set ? '$198' : addon ? '$' + addon.was : '';
     $('#rs-sum-now').textContent = '$' + price;
-    $('#rs-sum-save').innerHTML = set ? 'You save $29 &middot; free shipping' : 'Free shipping';
+    $('#rs-sum-save').innerHTML = set ? 'You save $29 &middot; free shipping' : addon ? 'You save $' + (addon.was - addon.price) + ' &middot; free shipping' : 'Free shipping';
+    if (addon) {
+      $('#fb-rear-price').innerHTML = '<s class="pack-was">$' + addon.was + '</s> $' + addon.price + ' <span class="pack-opt-currency">AUD</span>';
+      $('#rs-order-label').textContent = 'Your offer';
+      $('#rs-sum-rear-when').textContent = 'Pre-order. Ships at the end of December in its own parcel, with tracking. Added to order ' + addon.ref + '.';
+    }
     // under the button
     $('#rs-bnpl').textContent = '$' + (price / 4).toFixed(2);
     $('#rs-refund').hidden = twin;
     $('#rs-refund').textContent = set ? 'Full refund on the Rear Seat Cover any time before it ships. ' : 'Full refund any time before it ships. ';
     $('#rs-guarantee').textContent = (fronts ? '60' : '30') + '-day fit guarantee';
-    btn.innerHTML = set ? 'Add to cart &middot; $169 &middot; Save $29' : twin ? 'Add to cart &middot; $89' : 'Pre-order &middot; $109';
+    btn.innerHTML = set ? 'Add to cart &middot; $169 &middot; Save $29' : twin ? 'Add to cart &middot; $89' : 'Pre-order &middot; $' + price;
     // phone bar
     $('#satc-name').innerHTML = set ? 'Front &amp; Back Set &middot; ' + NAME[colour] : twin ? 'Front covers &middot; ' + NAME[colour] : 'Rear Seat Cover &middot; pre-order';
-    $('#satc-price').innerHTML = set ? '<span class="satc-save">SAVE $29</span><s style="opacity:.6;font-size:0.85em">$198</s> <strong>$169</strong>' : '<strong>$' + price + '</strong>';
+    $('#satc-price').innerHTML = set ? '<span class="satc-save">SAVE $29</span><s style="opacity:.6;font-size:0.85em">$198</s> <strong>$169</strong>'
+      : addon ? '<span class="satc-save">SAVE $' + (addon.was - addon.price) + '</span><s style="opacity:.6;font-size:0.85em">$' + addon.was + '</s> <strong>$' + price + '</strong>' : '<strong>$' + price + '</strong>';
     barBtn.textContent = opt === 'rear' ? 'Pre-order' : 'Add to cart';
   }
   document.querySelectorAll('.fb-opt').forEach(function (o) { o.addEventListener('click', function () { opt = o.dataset.opt; paint(); }); });
@@ -1355,7 +1371,29 @@
     gone.forEach(function (c) { var w = document.querySelector('.fb-sw[data-colour="' + c + '"]'); if (w) { w.disabled = true; w.classList.add('is-gone'); w.setAttribute('aria-disabled', 'true'); w.querySelector('span').textContent = NAME[c] + ' · sold out'; } });
     if (gone.indexOf(colour) > -1) { colour = Object.keys(NAME).filter(function (c) { return gone.indexOf(c) < 0; })[0]; paint(); }
   }).catch(function () {}); } catch (e) {}
-  function add() { if (window.alpineAdd) window.alpineAdd(opt === 'set' ? 'frontback-' + colour : opt === 'twin' ? colour + '-twin' : 'rear-seat-cover', 1, 'pdp'); }
+  // Add-on view (?addon=<order>): someone who has just bought front covers is offered the Rear Seat Cover at the
+  // set price for 7 days (api/_offers.js). The server decides: /api/order-ref says whether the offer still stands,
+  // and checkout checks again before any money moves. Here the page shows the one choice at that price and sends
+  // it straight to payment, not through the cart. If the offer has ended or been used, this is the ordinary page.
+  if (addonFor) fetch('/api/order-ref?session_id=' + encodeURIComponent(addonFor)).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+    if (!j || !j.rear_offer) return;
+    addon = { price: j.rear_offer.price, was: j.rear_offer.was, ref: j.ref || 'your order' }; opt = 'rear';
+    $('#rs-addon-price').textContent = '$' + addon.price; $('#rs-addon-was').textContent = '$' + addon.was;
+    $('#rs-addon-until').textContent = new Date(j.rear_offer.until * 1000).toLocaleDateString('en-AU', { day: 'numeric', month: 'long' });
+    document.documentElement.classList.remove('v-set'); document.documentElement.classList.add('v-addon');
+    paint();
+  }).catch(function () {});
+  function payAddon() {
+    var err = $('#rs-addon-err'), labels = [btn.innerHTML, barBtn.textContent]; err.hidden = true;
+    btn.disabled = barBtn.disabled = true; btn.textContent = barBtn.textContent = 'One moment';
+    var cookie = function (n) { var m = document.cookie.match('(^|;)\\s*' + n + '\\s*=\\s*([^;]+)'); return m ? decodeURIComponent(m[2]) : ''; };
+    if (typeof fbq === 'function') fbq('track', 'InitiateCheckout', { content_ids: ['rear-seat-cover'], num_items: 1, value: addon.price, currency: 'AUD' });
+    fetch('/api/create-checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ addon_for: addonFor, fbp: cookie('_fbp'), fbc: cookie('_fbc') }) })
+      .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+      .then(function (x) { if (x.ok && x.d.url) { window.location.href = x.d.url; return; } throw new Error((x.d && x.d.error) || 'Could not start checkout. Please try again.'); })
+      .catch(function (e) { err.textContent = e.message; err.hidden = false; btn.disabled = barBtn.disabled = false; btn.innerHTML = labels[0]; barBtn.textContent = labels[1]; });
+  }
+  function add() { if (addon && opt === 'rear') return payAddon(); if (window.alpineAdd) window.alpineAdd(opt === 'set' ? 'frontback-' + colour : opt === 'twin' ? colour + '-twin' : 'rear-seat-cover', 1, 'pdp'); }
   btn.addEventListener('click', add);
   barBtn.addEventListener('click', add);
   // Phone bar: on screen whenever the main button is not, as on the front cover pages.

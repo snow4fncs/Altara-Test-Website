@@ -53,7 +53,8 @@ for (const dev of ['phone', 'desk']) {
       ok(`${tag}: pack options switch`, a && await pg.evaluate(() => document.getElementById('pack-twin').classList.contains('active')));
     }
     // accordions
-    const acc = await pg.$('.pi-acc-btn');
+    // the first accordion (Overview) starts open, so tap the first closed one
+    const acc = await pg.$('.pi-acc:not(.open) .pi-acc-btn');
     if (acc) { await acc.evaluate(e => { e.scrollIntoView({ block: 'center' }); e.click(); }); await wait(250); ok(`${tag}: accordion opens`, await acc.evaluate(e => e.closest('.pi-acc').classList.contains('open'))); }
     // add to cart
     await pg.evaluate(() => document.getElementById('add-to-cart-btn').scrollIntoView({ block: 'center' })); await wait(200);

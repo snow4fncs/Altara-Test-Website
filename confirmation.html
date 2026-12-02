@@ -666,6 +666,37 @@
     .mob-search-submit { background: none; border: none; color: var(--gold); font-size: 20px; padding: 0 0 0 8px; cursor: pointer; line-height: 1; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top, 0px); background: #FFFFFF; z-index: 9998; pointer-events: none;  }
   
+    /* After-purchase offers (api/_offers.js). Hidden until /api/order-ref says they apply to this order. */
+    .conf-offer { border: 1px solid var(--border); background: #FFFFFF; padding: 20px; margin-bottom: 16px; display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 18px; align-items: center; text-align: left; }
+    .conf-offer[hidden] { display: none; }
+    .conf-offer img { width: 96px; height: 96px; object-fit: cover; display: block; background: #F4F1EA; }
+    .conf-offer-k { font-size: 12px; font-weight: 500; letter-spacing: 0.2em; text-transform: uppercase; color: var(--gold); margin-bottom: 6px; }
+    .conf-offer-t { font-family: 'Cormorant Garamond', serif; font-size: 27px; line-height: 1.1; color: #151719; }
+    .conf-offer-t s { font-family: 'Outfit', sans-serif; font-size: 14px; color: rgba(21,23,25,0.5); margin-left: 4px; }
+    .conf-offer-s { font-size: 14px; line-height: 1.6; color: #5E6873; margin-top: 6px; }
+    .conf-offer-btn { display: inline-block; margin-top: 14px; padding: 13px 20px; border: 0; background: #151719; color: #FFFFFF; text-decoration: none; cursor: pointer; font-family: 'Outfit', sans-serif; font-size: 11.5px; font-weight: 500; letter-spacing: 0.16em; text-transform: uppercase; white-space: nowrap; transition: opacity 0.25s ease, transform 0.25s cubic-bezier(0.22, 1, 0.36, 1); }
+    .conf-offer-btn:hover { opacity: 0.85; }
+    .conf-offer-btn:focus-visible { outline: 1px solid #151719; outline-offset: 3px; }
+    .conf-offer-btn:active { transform: scale(0.98); }
+    .conf-ref { grid-template-columns: 1fr; margin-bottom: 36px; }
+    .conf-ref-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-top: 14px; }
+    .conf-ref-row input { min-width: 0; padding: 12px; border: 1px solid var(--border); background: #FAF9F6; font-family: 'Outfit', sans-serif; font-size: 14px; color: #151719; }
+    .conf-ref-row input:focus-visible { outline: 1px solid #151719; outline-offset: 2px; }
+    .conf-ref-row .conf-offer-btn { margin-top: 0; }
+    @media (max-width: 480px) {
+      /* phone: photo beside the name and price, then the sentence and the button across the full card */
+      .conf-offer { grid-template-columns: 72px minmax(0, 1fr); column-gap: 14px; row-gap: 0; padding: 16px; align-items: start; }
+      .conf-offer > div { display: contents; }
+      .conf-offer img { width: 72px; height: 72px; grid-row: 1 / span 2; }
+      .conf-offer-k { grid-column: 2; align-self: end; margin-bottom: 4px; }
+      .conf-offer-t { grid-column: 2; font-size: 24px; }
+      .conf-offer-s { grid-column: 1 / -1; margin-top: 12px; }
+      .conf-offer-btn { grid-column: 1 / -1; text-align: center; white-space: normal; }
+      .conf-ref { grid-template-columns: 1fr; }
+      .conf-ref > div { display: block; }
+      .conf-ref-row { grid-template-columns: 1fr; }
+    }
+    @media (prefers-reduced-motion: reduce) { .conf-offer-btn { transition: none; } .conf-offer-btn:active { transform: none; } }
     .confirm-review {
       border: 1px solid var(--border);
       background: rgba(244,241,234,0.56);
@@ -856,6 +887,27 @@
       </div>
     </div>
 
+    <!-- After-purchase offers (api/_offers.js), shown only when they apply to this order -->
+    <div class="conf-offer" id="conf-rear" hidden>
+      <img src="Product Photos/opt/rear-pro-sq-480.jpg" alt="The Altara Rear Seat Cover on a rear bench" width="480" height="480" loading="lazy" decoding="async">
+      <div>
+        <p class="conf-offer-k">Add the back seat</p>
+        <p class="conf-offer-t">Rear Seat Cover <span style="white-space:nowrap"><span id="conf-rear-price">$80</span> <s id="conf-rear-was">$109</s></span></p>
+        <p class="conf-offer-s">Your price as a front cover customer, until <span id="conf-rear-until"></span>. A pre-order: it ships at the end of December in its own parcel, with free shipping.</p>
+        <a class="conf-offer-btn" id="conf-rear-link" href="product-rear-seat-cover.html">See the Rear Seat Cover</a>
+      </div>
+    </div>
+    <div class="conf-offer conf-ref" id="conf-ref" hidden>
+      <div>
+        <p class="conf-offer-k">Give <span class="conf-ref-off">$10</span>, get <span class="conf-ref-reward">$10</span></p>
+        <p class="conf-offer-s" style="margin-top:0">Send a friend your link. They get <span class="conf-ref-off">$10</span> off an order of $<span id="conf-ref-min">80</span> or more. When they order, we email you a <span class="conf-ref-reward">$10</span> code for your next one.</p>
+        <div class="conf-ref-row">
+          <input type="text" id="conf-ref-link" readonly aria-label="Your link" value="">
+          <button type="button" class="conf-offer-btn" id="conf-ref-copy">Copy link</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Separator -->
     <div class="separator"></div>
 
@@ -991,11 +1043,39 @@
     fetch('/api/order-ref?session_id=' + encodeURIComponent(sessionId))
       .then(r => r.ok ? r.json() : null)
       .then(j => {
+        if (j) showOffers(j);
         if (j && j.ref) el.textContent = j.ref;
         if (j && j.preorder) { const dv = document.querySelector('.delivery-value'); if (dv) dv.textContent = 'Ships ' + j.preorder + ', then 3 \u2014 5 business days'; const sub = document.querySelector('.confirm-subtext'); if (sub) sub.innerHTML = 'Your order has been received. Midnight Black is a pre-order: your whole order ships together <strong style="color:var(--gold,#7A6B57)">' + j.preorder + '</strong>, and we email you the tracking number the day it leaves. A confirmation email is on its way.'; }
       })
       .catch(() => {});
   })();
+
+  // ─── AFTER-PURCHASE OFFERS ───
+  // The server decides whether each applies (api/order-ref.js): the Rear Seat Cover at the set price for orders
+  // of front covers, and the customer's own "give $10, get $10" link.
+  function showOffers(j) {
+    if (j.rear_offer) {
+      document.getElementById('conf-rear-price').textContent = '$' + j.rear_offer.price;
+      document.getElementById('conf-rear-was').textContent = '$' + j.rear_offer.was;
+      document.getElementById('conf-rear-until').textContent = new Date(j.rear_offer.until * 1000).toLocaleDateString('en-AU', { day: 'numeric', month: 'long' });
+      document.getElementById('conf-rear-link').href = 'product-rear-seat-cover.html?addon=' + encodeURIComponent(sessionId);
+      document.getElementById('conf-rear').hidden = false;
+    }
+    if (j.referral && j.referral.link) {
+      document.querySelectorAll('.conf-ref-off').forEach(e => { e.textContent = '$' + j.referral.friend_off; });
+      document.querySelectorAll('.conf-ref-reward').forEach(e => { e.textContent = '$' + j.referral.reward; });
+      document.getElementById('conf-ref-min').textContent = j.referral.minimum;
+      const input = document.getElementById('conf-ref-link'), btn = document.getElementById('conf-ref-copy');
+      input.value = j.referral.link;
+      input.addEventListener('focus', () => input.select());
+      btn.addEventListener('click', () => {
+        const done = () => { btn.textContent = 'Copied'; setTimeout(() => { btn.textContent = 'Copy link'; }, 2200); };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(j.referral.link).then(done, () => { input.select(); });
+        else { input.select(); try { document.execCommand('copy'); done(); } catch (e) {} }
+      });
+      document.getElementById('conf-ref').hidden = false;
+    }
+  }
 
   // ─── ORDER ITEMS ───
   let cartItems = Array.isArray(__orderCart) ? __orderCart : [];

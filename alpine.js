@@ -21,6 +21,8 @@
     // Parcel Post cut-off is 21 Dec interstate, so 15 Dec leaves six days. Second behind the Black Friday line
     // until 30 Nov, first from 1 Dec, gone by itself at midnight on 15 Dec (Sydney).
     msgs.unshift({ t: 'New: the Rear Seat Cover \u00b7 $109 \u00b7 pre-order, ships end of December', s: 'New: Rear Seat Cover \u00b7 $109', h: 'product-rear-seat-cover.html' });
+    // A visitor who arrived on a friend's link (section 2c) keeps seeing that their $10 off is saved.
+    try { var fp = JSON.parse(localStorage.getItem('altara-promo') || 'null'); if (fp && /^FRIEND/.test(fp.code || '') && fp.amount_off) msgs.unshift({ t: 'Your friend\u2019s $' + fp.amount_off + ' off is saved \u00b7 it comes off at checkout on orders of $' + (fp.minimum || 80) + ' or more', s: 'Your friend\u2019s $' + fp.amount_off + ' off is saved', h: 'collection.html' }); } catch (e) {}
     if (Date.now() < Date.parse('2026-12-16T00:00:00+11:00')) msgs.unshift({ t: 'Christmas gifts: order by 15 Dec \u00b7 2 covers $89 \u00b7 delivered free', s: 'Christmas: order by 15 Dec', h: 'collection.html' });
     // Black Friday weekend (26-30 Nov 2026): the ads say "2 covers $89, save $49", so the first thing on the
     // site says it too. Everyday bundle prices, no markdown. Drops out by itself at midnight on 30 Nov (Sydney).
@@ -114,7 +116,7 @@
   var PRODUCTS = {
     'midnight-black-twin': { name: 'Midnight Black Twin Set', price: 89, image: 'Product Photos/opt/twin-set-midnight-black-320.jpg', colour: 'midnight-black' },
     'contrast-white-twin': { name: 'Contrast White Twin Set', price: 89, image: 'Product Photos/opt/twin-set-contrast-white-320.jpg', colour: 'contrast-white' },
-    'rear-seat-cover': { name: 'Rear Seat Cover', price: 109, image: 'Product Photos/opt/rear-pro-studio2-320.jpg', colour: 'rear-seat', preorder: 'end of December' },
+    'rear-seat-cover': { name: 'Rear Seat Cover', price: 109, image: 'Product Photos/opt/rear-pro-sq-480.jpg', colour: 'rear-seat', preorder: 'end of December' },
     // Front & Back Set: the colour's Twin Set ($89) plus the Rear Seat Cover ($109) for $169. Fronts ship now, the rear follows.
     'frontback-midnight-black': { name: 'Front & Back Set · Midnight Black', price: 169, worth: 198, image: 'Product Photos/opt/frontback-midnight-black-320.jpg', colour: 'midnight-black', split: 'end of December' },
     'frontback-contrast-white': { name: 'Front & Back Set · Contrast White', price: 169, worth: 198, image: 'Product Photos/opt/frontback-contrast-white-320.jpg', colour: 'contrast-white', split: 'end of December' },
@@ -122,8 +124,13 @@
     'contrast-white': { name: 'Contrast White', price: 69, image: 'Product Photos/opt/img1-320.jpg', colour: 'contrast-white' }
   };
   var STOCK = {};                                           // filled from /api/stock-level
+  // A discount code saved by the cart page, a product page drawer or a friend's link (section 2c). Same key and
+  // shape everywhere: the answer /api/validate-code gave. Checkout re-checks it, so this is display only.
+  var PROMO_KEY = 'altara-promo';
+  function readPromo() { try { return JSON.parse(localStorage.getItem(PROMO_KEY)) || null; } catch (e) { return null; } }
+  function promoOff(p, base) { if (!p) return 0; if (p.minimum && base < p.minimum) return 0; var d = p.amount_off ? Number(p.amount_off) : base * (Number(p.percent_off) || 0) / 100; return Math.min(Math.max(d, 0), base); }
   function readCart() { try { var c = JSON.parse(localStorage.getItem(CART_KEY) || '{"items":[]}'); if (!c || !Array.isArray(c.items)) c = { items: [] };
-    c.items.forEach(function (i) { if (PRODUCTS[i.id]) i.price = PRODUCTS[i.id].price; });   // a saved cart always shows today's price
+    c.items.forEach(function (i) { if (PRODUCTS[i.id]) { i.price = PRODUCTS[i.id].price; i.image = PRODUCTS[i.id].image || i.image; } });   // a saved cart always shows today's price and photo
     return c; } catch (e) { return { items: [] }; } }
   function saveCart(c) { try { localStorage.setItem(CART_KEY, JSON.stringify(c)); } catch (e) {} paintBadge(); if (window.__alpinePaint) window.__alpinePaint(); }
   function count(c) { return c.items.reduce(function (n, i) { return n + (Number(i.qty) || 0); }, 0); }
@@ -153,6 +160,78 @@
     document.dispatchEvent(new CustomEvent('alpine:add', { detail: { id: id, source: source || '' } }));
   };
 
+  /* ───────────── 2a. The cart's add-on offer: complete the car at the Front & Back Set price ─────────────
+     A Twin Set in the cart is offered the Rear Seat Cover for the difference to the set (+$80, not $109). A Rear Seat
+     Cover on its own is offered the front pair the same way (+$60, not $89). Both bought separately are offered the
+     set price (save $29). Taking the offer swaps those lines for one Front & Back Set line, which checkout, the order
+     email and the packing console already handle (front covers ship now, the rear follows). No new price: every
+     figure is today's set price against today's separate prices, worked out with the cart's own bundle rule.
+     Used by this drawer, the product pages' own drawer and the cart page, so all three say the same thing. */
+  var TWIN_IDS = ['midnight-black-twin', 'contrast-white-twin'];
+  var COLOUR_NAME = { 'midnight-black': 'Midnight Black', 'contrast-white': 'Contrast White' };
+  function payable(c) { return subtotal(c) - bundle(c).discount; }
+  window.alpineSetOffer = function (cart) {
+    var c = { items: ((cart && cart.items) || []).map(function (i) { var p = PRODUCTS[i.id] || {}; return { id: i.id, name: i.name || p.name, price: p.price != null ? p.price : Number(i.price) || 0, image: i.image || p.image, qty: Number(i.qty) || 0 }; }).filter(function (i) { return i.qty > 0; }) };
+    var qty = function (id) { var x = c.items.filter(function (i) { return i.id === id; })[0]; return x ? x.qty : 0; };
+    if (c.items.some(function (i) { return /^frontback-/.test(i.id); })) return null;            // a set is already in the cart
+    var twin = TWIN_IDS.filter(function (id) { return qty(id) > 0; })[0], rear = qty('rear-seat-cover') > 0;
+    if (!twin && !rear) return null;
+    var colour = twin ? twin.replace(/-twin$/, '') : (isOut('midnight-black') ? 'contrast-white' : 'midnight-black');
+    if (!twin && isOut(colour)) return null;                                                      // no front covers to add
+    var setId = 'frontback-' + colour, set = PRODUCTS[setId];
+    var after = { items: c.items.map(function (i) { return { id: i.id, name: i.name, price: i.price, image: i.image, qty: i.qty }; }) };
+    var take = function (id) { var x = after.items.filter(function (i) { return i.id === id; })[0]; if (x) x.qty -= 1; };
+    if (twin) take(twin); if (rear) take('rear-seat-cover');
+    after.items = after.items.filter(function (i) { return i.qty > 0; });
+    after.items.push({ id: setId, name: set.name, price: set.price, image: set.image, qty: 1 });
+    var delta = Math.round(payable(after) - payable(c));
+    var kind = twin && rear ? 'merge' : twin ? 'rear' : 'fronts';
+    var alone = kind === 'rear' ? PRODUCTS['rear-seat-cover'].price : kind === 'fronts' ? PRODUCTS[colour + '-twin'].price : 0;
+    var save = alone - delta;
+    if (save <= 0) return null;                                                                   // nothing to offer
+    var end = set.split || 'end of December';
+    return {
+      kind: kind, setId: setId, colour: colour, delta: delta, alone: alone, save: save, after: after,
+      image: kind === 'fronts' ? PRODUCTS[colour + '-twin'].image : PRODUCTS['rear-seat-cover'].image,
+      label: kind === 'rear' ? 'Add the back seat' : kind === 'fronts' ? 'Add the front pair' : 'Front & Back Set price',
+      name: kind === 'rear' ? 'Rear Seat Cover' : kind === 'fronts' ? COLOUR_NAME[colour] + ' Twin Set' : 'Your covers, priced as the set',
+      price: kind === 'merge' ? 'Save $' + save : '+$' + delta, was: kind === 'merge' ? '' : '$' + alone,
+      note: kind === 'rear' ? 'Pre-order: follows at the ' + end + '. Your front covers still ship now.'
+          : kind === 'fronts' ? 'The front covers ship now. The Rear Seat Cover follows at the ' + end + '.'
+          : 'The same covers for $' + set.price + ', not $' + (set.price + save) + '.',
+      cta: kind === 'merge' ? 'Apply' : '+ Add'
+    };
+  };
+  window.alpineTakeSetOffer = function (source) {
+    var c = readCart(), o = window.alpineSetOffer(c); if (!o) return false;
+    c.items = o.after.items; saveCart(c);
+    if (typeof fbq === 'function') fbq('track', 'AddToCart', { content_ids: [o.setId], content_name: PRODUCTS[o.setId].name, value: Math.max(o.delta, 0), currency: 'AUD' });
+    document.dispatchEvent(new CustomEvent('alpine:add', { detail: { id: o.setId, source: source || 'set-offer' } }));
+    return true;
+  };
+
+  /* ───────────── 2c. A friend's link: ?ref=CODE ─────────────
+     Every customer has a personal link (api/_offers.js). Opening it saves the friend's $10 off as the cart's
+     discount code, so it is already applied in the cart and at checkout, and says so once in a small notice.
+     The code is checked with the server first; an unknown or switched-off code does nothing. */
+  (function () {
+    var m = /[?&]ref=([A-Za-z0-9-]{4,40})(?:&|$)/.exec(location.search); if (!m) return;
+    var code = m[1].toUpperCase(), had = readPromo();
+    if (had && had.code === code) return;                   // already saved on an earlier page
+    fetch('/api/validate-code?code=' + encodeURIComponent(code)).then(function (r) { return r.ok ? r.json() : null; }).then(function (p) {
+      if (!p || !p.code) return;
+      try { localStorage.setItem(PROMO_KEY, JSON.stringify(p)); } catch (e) { return; }
+      if (window.__alpinePaint) window.__alpinePaint();
+      var what = p.amount_off ? '$' + p.amount_off + ' off' : (p.percent_off || '') + '% off';
+      var n = document.createElement('div'); n.className = 'ref-note'; n.setAttribute('role', 'status');
+      n.innerHTML = '<p><b>Your friend\u2019s ' + esc(what) + ' is saved.</b> It comes off at checkout' + (p.minimum ? ' on orders of $' + esc(p.minimum) + ' or more' : '') + '.</p><button type="button" aria-label="Close">OK</button>';
+      document.body.appendChild(n);
+      requestAnimationFrame(function () { n.classList.add('is-on'); });
+      var gone = function () { n.classList.remove('is-on'); setTimeout(function () { if (n.parentNode) n.parentNode.removeChild(n); }, 400); };
+      n.querySelector('button').addEventListener('click', gone); setTimeout(gone, 9000);
+    }).catch(function () {});
+  })();
+
   /* ───────────── 2b. Global cart drawer (pages that have none of their own) ───────────── */
   (function () {
     if ($('#cd')) return;                                   // product pages keep their own drawer
@@ -162,7 +241,7 @@
       '<aside class="ald" id="ald" role="dialog" aria-modal="true" aria-label="Shopping cart" aria-hidden="true">' +
         '<div class="ald-head"><span class="ald-title">Your cart <span class="ald-count" id="ald-count"></span></span><button type="button" class="ald-close" id="ald-close" aria-label="Close cart">&times;</button></div>' +
         '<ol class="ald-steps" aria-label="Checkout progress"><li class="is-on"><span>1</span>Cart</li><li><span>2</span>Payment</li><li><span>3</span>Delivered</li></ol>' +
-        '<div class="ald-body"><div id="ald-items"></div><div class="ald-rows" id="ald-rows"></div></div>' +
+        '<div class="ald-body"><div id="ald-items"></div><div id="ald-x"></div><div class="ald-rows" id="ald-rows"></div></div>' +
         '<div class="ald-foot">' +
           '<p class="ald-ship" id="ald-ship"></p>' +
           '<button type="button" class="ald-checkout" id="ald-checkout"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg><span id="ald-checkout-label">Checkout</span></button>' +
@@ -181,9 +260,13 @@
       var items = $('#ald-items');
       if (!c.items.length) {
         items.innerHTML = '<div class="ald-empty"><p>Your cart is empty.</p><a class="btn-primary" href="collection.html">Shop the collection</a></div>';
-        $('#ald-rows').innerHTML = ''; $('#ald-ship').textContent = ''; $('#ald-checkout').disabled = true; $('#ald-checkout-label').textContent = 'Checkout';
+        $('#ald-rows').innerHTML = ''; $('#ald-x').innerHTML = ''; $('#ald-ship').textContent = ''; $('#ald-checkout').disabled = true; $('#ald-checkout-label').textContent = 'Checkout';
         return;
       }
+      var so = window.alpineSetOffer(c);
+      $('#ald-x').innerHTML = so ? '<div class="ald-x"><img src="' + esc(so.image) + '" alt="" width="56" height="56"><div class="ald-x-info"><span class="ald-x-k">' + esc(so.label) + '</span>' +
+        '<span class="ald-x-n">' + esc(so.name) + ' &middot; <span style="white-space:nowrap"><b>' + esc(so.price) + '</b>' + (so.was ? ' <s>' + esc(so.was) + '</s>' : '') + '</span></span><span class="ald-x-note">' + esc(so.note) + '</span></div>' +
+        '<button type="button" class="ald-x-add" id="ald-x-add">' + esc(so.cta) + '</button></div>' : '';
       items.innerHTML = c.items.map(function (i) {
         var p = PRODUCTS[i.id] || {}; var pre = !!p.preorder || isPreorder(p.colour || '');
         return '<div class="ald-item" data-id="' + esc(i.id) + '"><img src="' + esc(i.image || p.image || '') + '" alt="" width="64" height="64">' +
@@ -201,13 +284,16 @@
       var saving = Math.max(0, covers * single - (total - others)) + setSaving;
       var rows = '<div class="ald-row"><span>Subtotal</span><span>' + money(sub) + '</span></div>';
       if (saving) rows += '<div class="ald-row ald-row-save"><span>You save' + (setSaving && !(covers * single - (total - others) > 0) ? ' · Front & Back Set' : b.fullcars || covers >= 4 ? ' · Full Car pricing' : ' · Twin Set pricing') + '</span><span>' + money(saving) + '</span></div>';
+      // A saved code comes off here as it will at checkout. Free shipping is judged before the code, as checkout does.
+      var promo = readPromo(), off = promoOff(promo, total), pay = total - off + (total >= 80 ? 0 : 9.95);
+      if (off) rows += '<div class="ald-row ald-row-save"><span>Code ' + esc(promo.code) + '</span><span>-' + money(off) + '</span></div>';
       rows += '<div class="ald-row' + (total >= 80 ? ' ald-row-ship' : '') + '"><span>Shipping</span><span>' + (total >= 80 ? 'Free · Australia Post tracked' : '$9.95 · Australia Post tracked') + '</span></div>';
-      rows += '<div class="ald-row ald-row-total"><span>Total</span><span>' + money(total) + ' <small>AUD</small></span></div>';
+      rows += '<div class="ald-row ald-row-total"><span>Total</span><span>' + money(pay) + ' <small>AUD</small></span></div>';
       $('#ald-rows').innerHTML = rows;
       var ship = $('#ald-ship');
       if (total >= 80) ship.innerHTML = '';
       else ship.innerHTML = 'Add <strong>' + money(80 - total) + '</strong> more for free tracked shipping.';
-      $('#ald-checkout').disabled = false; $('#ald-checkout-label').textContent = 'Checkout · ' + money(total);
+      $('#ald-checkout').disabled = false; $('#ald-checkout-label').textContent = 'Checkout · ' + money(pay);
     }
     window.__alpinePaint = paint;
     function open() { paint(); drawer.classList.add('open'); overlay.classList.add('open'); drawer.setAttribute('aria-hidden', 'false'); overlay.setAttribute('aria-hidden', 'false'); document.documentElement.style.overflow = 'hidden'; $('#ald-close').focus(); document.body.classList.add('ald-open'); }
@@ -216,6 +302,7 @@
     $('#ald-close').addEventListener('click', close);
     overlay.addEventListener('click', close);
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && drawer.classList.contains('open')) close(); });
+    $('#ald-x').addEventListener('click', function (e) { if (e.target.closest('#ald-x-add')) window.alpineTakeSetOffer('drawer'); });
     $('#ald-items').addEventListener('click', function (e) {
       var btn = e.target.closest('button[data-act]'); if (!btn) return;
       var id = btn.closest('.ald-item').getAttribute('data-id'), c = readCart(), it = c.items.filter(function (i) { return i.id === id; })[0]; if (!it) return;
@@ -232,7 +319,7 @@
       var btn = $('#ald-checkout'), label = $('#ald-checkout-label'), was = label.textContent; btn.disabled = true; label.textContent = 'Taking you to secure payment…';
       var readCookie = function (name) { var m = document.cookie.match('(^|;)\\s*' + name + '\\s*=\\s*([^;]+)'); return m ? decodeURIComponent(m[2]) : ''; };
       if (typeof fbq === 'function') fbq('track', 'InitiateCheckout', { content_ids: c.items.map(function (i) { return i.id; }), num_items: count(c), value: subtotal(c) - bundle(c).discount, currency: 'AUD' });
-      fetch('/api/create-checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: c.items.map(function (i) { return { id: i.id, qty: i.qty }; }), fbp: readCookie('_fbp'), fbc: readCookie('_fbc') }) })
+      fetch('/api/create-checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: c.items.map(function (i) { return { id: i.id, qty: i.qty }; }), fbp: readCookie('_fbp'), fbc: readCookie('_fbc'), promo_code: (function () { var p = readPromo(); return p && promoOff(p, subtotal(c) - bundle(c).discount) > 0 ? p.code : undefined; })() }) })
         .then(function (r) { return r.ok ? r.json() : Promise.reject(new Error('http ' + r.status)); })
         .then(function (d) { if (d && d.url) window.location.href = d.url; else throw new Error(d && d.error || 'no url'); })
         .catch(function () { window.location.href = 'cart.html'; })   // the full cart page has the same checkout and its own error handling

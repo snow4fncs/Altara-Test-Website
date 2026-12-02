@@ -106,6 +106,23 @@ export function repeatOfferEmailHtml({ first, code = '', discountLabel = '' }) {
   });
 }
 
+// ── 5. Referral thank-you ────────────────────────────────────────────────────
+// Sent to a customer when a friend's order used their link (api/_offers.js).
+export function referralRewardEmailHtml({ code, amount, expires }) {
+  const until = new Date(expires * 1000).toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Australia/Sydney' });
+  return shell({
+    eyebrow: 'Thank you',
+    heading: `A friend<br>just ordered.`,
+    blocks:
+      para(`Someone used your Altara link, so here is <strong style="color:${CREAM}">$${esc(amount)} off</strong> your next order. Enter the code at checkout.`)
+      + rule()
+      + row('Your code', esc(code))
+      + row('Valid until', esc(until)),
+    cta: { href: `${SITE}/collection.html`, label: 'Shop the collection',
+           note: 'One use. Your link keeps working: each friend who orders earns you another code.' },
+  });
+}
+
 // ── sender ───────────────────────────────────────────────────────────────────
 // Never throws: a failed lifecycle email must not break the caller (a webhook
 // that fails makes Stripe retry, which would duplicate an order).

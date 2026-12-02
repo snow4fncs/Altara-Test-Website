@@ -488,7 +488,12 @@ const server = http.createServer(async (req, res) => {
   }
   if (rawPath === '/api/order-ref') {
     // Local stand-in for api/order-ref.js: a Midnight Black Twin Set reference.
-    return send(res, 200, { ref: orderRef(String(query.session_id || 'pi_mockDEMO01'), [{ name: 'Midnight Black - Twin Set', qty: 1 }]), preorder: 'end of November' });
+    // Both after-purchase offers are shown unless the session id contains "nooffer" (so each state can be viewed).
+    const sid = query.get('session_id') || 'pi_mockDEMO01';
+    const out = { ref: orderRef(sid, [{ name: 'Midnight Black - Twin Set', qty: 1 }]), preorder: null,
+      referral: { code: 'FRIENDTEST22', link: `http://localhost:${PORT}/?ref=FRIENDTEST22`, friend_off: 10, reward: 10, minimum: 80 } };
+    if (!/nooffer/.test(sid)) out.rear_offer = { price: 80, was: 109, until: Math.floor(Date.now() / 1000) + 6 * 86400 };
+    return send(res, 200, out);
   }
   if (rawPath === '/api/finance') {
     if ((req.headers['x-admin-token'] || '') !== DEV_ADMIN_TOKEN) return send(res, 401, { error: 'Admin token required' });
@@ -507,6 +512,8 @@ const server = http.createServer(async (req, res) => {
     // Local preview only: the session comes from the production API, so Checkout lands on Stripe's own page
     // here too instead of falling back to the cart page. (Live mode: a completed test payment is a real order.)
     const raw = await new Promise(r => { let b = ''; req.on('data', c => { b += c; }); req.on('end', () => r(b)); });
+    // The add-on order (api/_offers.js) is answered here, never sent to production: it lands on the local thank-you page.
+    try { if (JSON.parse(raw || '{}').addon_for) { console.log('  [checkout] add-on Rear Seat Cover for', JSON.parse(raw).addon_for); return send(res, 200, { url: `http://localhost:${PORT}/confirmation.html?session_id=cs_test_addonnooffer` }); } } catch (e) {}
     try {
       const up = await fetch('https://www.altaradesign.com/api/create-checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: raw });
       const text = await up.text();
@@ -521,8 +528,12 @@ const server = http.createServer(async (req, res) => {
   }
   if (rawPath === '/api/validate-code') {
     const code = String(query.get('code')||'').toUpperCase();
-    const subtotal = Number(query.get('subtotal'));
+    const subtotal = query.has('subtotal') ? Number(query.get('subtotal')) : NaN;   // absent = not judged, as in api/validate-code.js
     if (code === 'DEV10')  return send(res, 200, { code, name: 'Dev 10% off', percent_off: 10, amount_off: null, currency: 'aud', minimum: null });
+    if (/^FRIEND[A-Z0-9]{6}$/.test(code)) {   // a referral code (api/_offers.js): $10 off orders of $80 or more
+      if (Number.isFinite(subtotal) && subtotal < 80) return send(res, 400, { error: `${code} unlocks at $80. Add $${(80 - subtotal).toFixed(2).replace(/\.00$/, '')} more.`, minimum: 80 });
+      return send(res, 200, { code, name: "A friend's $10 off", percent_off: null, amount_off: 10, currency: 'aud', minimum: 80 });
+    }
     if (code === 'FIVER')  return send(res, 200, { code, name: 'Five off', percent_off: null, amount_off: 5, currency: 'aud', minimum: null });
     if (code === 'SELLOUT10') {
       const minimum = 150;

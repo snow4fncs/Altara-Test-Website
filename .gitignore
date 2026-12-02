@@ -15,3 +15,6 @@ car-scan-hits.log
 # White edition build output (the root pages are the site; these are regenerated copies)
 white-site/*.html
 white-site/transition.js
+
+# Temporary copies written by tools/site/test-offers.mjs
+api/.test-offers-*.mjs

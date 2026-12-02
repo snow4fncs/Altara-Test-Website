@@ -22,16 +22,21 @@ for (const l of labels) {
   const hits = orders.filter(o => norm(o.customer_name) === norm(l.name) && String(o.shipping_address?.postal_code || '').trim() === l.postcode);
   const preorder = hits.some(o => (o.items || []).some(held));
   if (hits.length !== 1) { skipped.push(l.name + ' ' + l.postcode + ': ' + hits.length + ' matching unshipped orders'); continue; }
-  if (preorder) { skipped.push(l.name + ' ' + l.postcode + ': order still has a pre-order line'); continue; }
   const o = hits[0];
-  plan.push({ o, l });
-  console.log('MATCH ' + o.customer_name + ' | ' + (o.shipping_address?.city || '') + ' ' + o.shipping_address?.postal_code + ' | ' + (o.items || []).map(i => i.qty + 'x ' + i.name).join(', ') + ' | ' + o.id.slice(0, 8) + ' -> ' + l.tracking);
+  // Split shipping (Front & Back Set, or front covers bought with a Rear Seat Cover): the in-stock lines go now
+  // with this label through 'ship_part'; the order stays open for the pre-order line. An order whose in-stock
+  // lines have already gone, or that is all pre-order, is skipped.
+  const ready = (o.items || []).filter(i => !i.sent_at && !held(i));
+  const part = preorder && ready.length > 0;
+  if (preorder && !part) { skipped.push(l.name + ' ' + l.postcode + ': only pre-order lines are left on this order'); continue; }
+  plan.push({ o, l, part });
+  console.log((part ? 'PART  ' : 'MATCH ') + o.customer_name + ' | ' + (o.shipping_address?.city || '') + ' ' + o.shipping_address?.postal_code + ' | ' + (part ? 'now: ' + ready.map(i => i.qty + 'x ' + i.name).join(', ') + ' | later: ' + (o.items || []).filter(held).map(i => i.name).join(', ') : (o.items || []).map(i => i.qty + 'x ' + i.name).join(', ')) + ' | ' + o.id.slice(0, 8) + ' -> ' + l.tracking);
 }
 for (const s of skipped) console.log('SKIP  ' + s);
-const left = orders.filter(o => !plan.some(p => p.o.id === o.id) && !(o.items || []).some(held));
+const left = orders.filter(o => !plan.some(p => p.o.id === o.id) && (o.items || []).some(i => !i.sent_at && !held(i)));
 console.log('in-stock orders still unshipped after this: ' + left.length + (left.length ? ' (' + left.map(o => o.customer_name + ' ' + o.shipping_address?.postal_code).join('; ') + ')' : ''));
 
-if (apply) for (const { o, l } of plan) {
-  const res = await fetch('https://www.altaradesign.com/api/fulfilment', { method: 'POST', headers: { 'content-type': 'application/json', 'x-admin-token': env.ADMIN_TOKEN }, body: JSON.stringify({ action: 'ship', id: o.id, tracking_number: l.tracking, carrier: 'Australia Post' }) });
-  console.log('SHIP ' + o.customer_name + ': ' + res.status + ' ' + await res.text());
+if (apply) for (const { o, l, part } of plan) {
+  const res = await fetch('https://www.altaradesign.com/api/fulfilment', { method: 'POST', headers: { 'content-type': 'application/json', 'x-admin-token': env.ADMIN_TOKEN }, body: JSON.stringify({ action: part ? 'ship_part' : 'ship', id: o.id, tracking_number: l.tracking, carrier: 'Australia Post' }) });
+  console.log((part ? 'SHIP PART ' : 'SHIP ') + o.customer_name + ': ' + res.status + ' ' + await res.text());
 }

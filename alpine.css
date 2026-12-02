@@ -511,6 +511,29 @@ body.alpine.ab-hidden .order-summary { top: 90px; }
 .alpine .ald-qty .ald-rm { width: auto; font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--alp-slate); padding: 0 12px; border-left: 1px solid var(--alp-line-strong); }
 .alpine .ald-qty .ald-rm:hover { color: #A3443D; }
 .alpine .ald-rows { padding-top: 14px; }
+/* notice shown once when a visitor arrives on a friend's link (alpine.js 2c) */
+.ref-note { position: fixed; left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 470; max-width: 440px; margin: 0 auto; display: flex; align-items: center; gap: 14px; padding: 14px 16px; background: #151719; color: #FFFFFF; box-shadow: 0 18px 40px -18px rgba(21, 23, 25, 0.55); opacity: 0; transform: translateY(12px); transition: opacity 0.35s cubic-bezier(0.22, 1, 0.36, 1), transform 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
+.ref-note.is-on { opacity: 1; transform: none; }
+.ref-note p { margin: 0; flex: 1; font-family: 'Outfit', system-ui, sans-serif; font-size: 13.5px; line-height: 1.5; color: rgba(255, 255, 255, 0.82); }
+.ref-note b { font-weight: 500; color: #FFFFFF; }
+.ref-note button { flex: none; padding: 10px 14px; border: 1px solid rgba(255, 255, 255, 0.4); background: transparent; color: #FFFFFF; font-family: 'Outfit', system-ui, sans-serif; font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; cursor: pointer; }
+.ref-note button:hover { border-color: #FFFFFF; } .ref-note button:focus-visible { outline: 1px solid #FFFFFF; outline-offset: 3px; } .ref-note button:active { opacity: 0.7; }
+@media (max-width: 900px) { .ref-note { bottom: calc(92px + env(safe-area-inset-bottom, 0px)); } }   /* clear of the phone buy bar */
+@media (prefers-reduced-motion: reduce) { .ref-note { transition: none; } }
+/* the cart's add-on offer (see alpine.js 2a) */
+.alpine .ald-x { display: flex; gap: 12px; align-items: center; margin: 14px 0 2px; padding: 12px; border: 1px solid var(--alp-line-strong); background: var(--alp-stone); }
+.alpine .ald-x img { width: 56px; height: 56px; object-fit: cover; background: var(--alp-white); flex: none; }
+.alpine .ald-x-info { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.alpine .ald-x-k { font-size: 10px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: var(--alp-gold); }
+.alpine .ald-x-n { font-size: 14px; color: var(--alp-graphite); }
+.alpine .ald-x-n b { font-weight: 600; }
+.alpine .ald-x-n s { color: var(--alp-slate); }
+.alpine .ald-x-note { font-size: 12px; line-height: 1.45; color: var(--alp-slate); }
+.alpine .ald-x-add { flex: none; padding: 12px 14px; border: 0; background: var(--alp-graphite); color: var(--alp-white); font-size: 11px; font-weight: 500; letter-spacing: 0.12em; text-transform: uppercase; cursor: pointer; white-space: nowrap; transition: opacity 0.25s var(--ease), transform 0.25s var(--ease); }
+.alpine .ald-x-add:hover { opacity: 0.85; }
+.alpine .ald-x-add:focus-visible { outline: 1px solid var(--alp-graphite); outline-offset: 3px; }
+.alpine .ald-x-add:active { transform: scale(0.97); }
+@media (prefers-reduced-motion: reduce) { .alpine .ald-x-add { transition: none; } .alpine .ald-x-add:active { transform: none; } }
 .alpine .ald-row { display: flex; justify-content: space-between; font-size: 13.5px; color: var(--alp-slate); padding: 5px 0; }
 .alpine .ald-row-save { color: var(--alp-taupe-deep); }
 .alpine .ald-row-total { font-size: 17px; color: var(--alp-graphite); font-weight: 500; padding-top: 10px; margin-top: 6px; border-top: 1px solid var(--alp-line); }

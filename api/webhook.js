@@ -2,7 +2,8 @@ import Stripe from 'stripe';
 import { orderRef as buildRef } from './_ref.js';
 import { createClient } from '@supabase/supabase-js';
 import crypto from 'crypto';
-import { recoveryEmailHtml, sendEmail } from './_emails.js';
+import { recoveryEmailHtml, referralRewardEmailHtml, sendEmail } from './_emails.js';
+import { REAR_ADDON, REFERRAL, rearAddonFits, rearAddonUntil, rearAddonUrl, ensureReferralCode, referralLink, referralReward } from './_offers.js';
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY);
@@ -117,7 +118,10 @@ export function orderRef(session, items = []) {
   return buildRef(session.payment_intent || session.id || '', items);
 }
 
-export function orderEmailHtml({ first, ref, items, subtotal, shipping, total, address, recipient, preorderShips = '', split = false }) {
+// A date for emails, in Sydney time: "8 December".
+const sydDate = unix => new Date(unix * 1000).toLocaleDateString('en-AU', { day: 'numeric', month: 'long', timeZone: 'Australia/Sydney' });
+
+export function orderEmailHtml({ first, ref, items, subtotal, shipping, total, address, recipient, preorderShips = '', split = false, rearOffer = null, referral = null }) {
   const rows = items.map(i => `
       <tr>
         <td style="padding:12px 0;border-bottom:1px solid rgba(255,255,255,0.05);">
@@ -173,6 +177,15 @@ ${preorderShips ? `
     </table>
   </td></tr>
 
+${rearOffer ? `
+  <tr><td style="padding:24px 48px 0;">
+    <div style="border:1px solid rgba(196,169,122,0.45);padding:16px 18px;">
+      <p style="margin:0 0 6px;font-size:9px;letter-spacing:0.22em;text-transform:uppercase;color:#C4A97A;">Add the back seat</p>
+      <p style="margin:0;font-size:13px;line-height:1.6;color:#EDE8DF;">Because you ordered front covers, the Rear Seat Cover is <strong style="color:#C4A97A;">$${esc(rearOffer.price)}</strong> for you instead of $${esc(rearOffer.was)}, until ${esc(sydDate(rearOffer.until))}. It is a pre-order: it ships at the end of December in its own parcel, with free shipping.</p>
+      <p style="margin:12px 0 0;font-size:13px;"><a href="${esc(rearOffer.url)}" style="color:#C4A97A;">Add the Rear Seat Cover for $${esc(rearOffer.price)}</a></p>
+    </div>
+  </td></tr>` : ''}
+
   <tr><td style="padding:26px 48px 0;"><div style="height:1px;background:rgba(255,255,255,0.07);"></div></td></tr>
 
   <tr><td style="padding:24px 48px;">
@@ -199,6 +212,14 @@ ${preorderShips ? `
       </td></tr>
     </table>
   </td></tr>
+
+${referral ? `
+  <tr><td style="padding:0 48px;"><div style="height:1px;background:rgba(255,255,255,0.07);"></div></td></tr>
+  <tr><td style="padding:24px 48px;">
+    <p style="margin:0 0 6px;font-size:9px;letter-spacing:0.22em;text-transform:uppercase;color:rgba(237,232,223,0.3);">Give $${esc(referral.friendOff)}, get $${esc(referral.reward)}</p>
+    <p style="margin:0;font-size:13px;line-height:1.65;color:#9A9590;">Send a friend your link. They get $${esc(referral.friendOff)} off an order of $${esc(referral.minimum)} or more, and when they order we email you a $${esc(referral.reward)} code for your next one.</p>
+    <p style="margin:10px 0 0;font-size:13px;word-break:break-all;"><a href="${esc(referral.link)}" style="color:#C4A97A;">${esc(referral.link)}</a></p>
+  </td></tr>` : ''}
 
   <tr><td align="center" style="padding:8px 48px 44px;">
     <a href="https://www.altaradesign.com/collection.html" style="display:inline-block;background:#4D6272;color:#EDE8DF;text-decoration:none;padding:14px 44px;font-size:10px;letter-spacing:0.2em;text-transform:uppercase;font-weight:500;">View the Collection</a>
@@ -282,6 +303,8 @@ export default async function handler(req, res) {
       }
       const row = { name, qty: item.quantity, price: item.amount_total / 100 };
       if (preSkus.includes(skuOfName(name))) { row.preorder = true; row.ships = preShips; }
+      // An add-on order names the order it was added to. This is also the record that the offer was used.
+      if (session.metadata?.addon_for && /rear/i.test(name)) row.addon_for = session.metadata.addon_for;
       items.push(row);
     }
 
@@ -318,7 +341,13 @@ export default async function handler(req, res) {
     const email = session.customer_details?.email;
     if (email) {
       const recipient = shipping?.name || session.customer_details?.name || '';
+      // Both offers are extras: neither may hold up or break the confirmation (api/_offers.js never throws).
+      const myCode = await ensureReferralCode(stripe, email);
+      const rearOffer = !session.metadata?.addon_for && rearAddonFits(items)
+        ? { url: rearAddonUrl(session.id), price: REAR_ADDON.price, was: REAR_ADDON.was, until: rearAddonUntil(session.created || Math.floor(Date.now() / 1000)) } : null;
       await sendOrderEmail({
+        rearOffer,
+        referral: myCode ? { code: myCode, link: referralLink(myCode), friendOff: REFERRAL.friendOff, reward: REFERRAL.reward, minimum: REFERRAL.minimum } : null,
         email,
         first: (recipient.trim().split(' ')[0]) || 'there',
         recipient: recipient || 'Customer',
@@ -333,6 +362,17 @@ export default async function handler(req, res) {
       });
     } else {
       console.error('No customer email on session', session.id, '- confirmation email skipped');
+    }
+
+    // A friend's order that used someone's referral code earns that person a one-use code of their own.
+    const reward = await referralReward(stripe, session);
+    if (reward) {
+      await sendEmail({
+        to: reward.email,
+        subject: `A friend used your link: $${REFERRAL.reward} off for you`,
+        html: referralRewardEmailHtml({ code: reward.code, amount: REFERRAL.reward, expires: reward.expires }),
+        tag: 'referral_reward',
+      });
     }
 
     // Awaited for the same reason as the email: a serverless function torn down

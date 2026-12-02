@@ -1,6 +1,8 @@
 import Stripe from 'stripe';
 import { createClient } from '@supabase/supabase-js';
 import { summarise, preorderFor, PREORDER } from './stock.js';
+import { REAR_ADDON, rearAddonCheck } from './_offers.js';
+import { orderRef } from './_ref.js';
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY);
@@ -140,7 +142,18 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
   try {
-    const { items, fbp, fbc, promo_code, customer_email } = req.body;
+    const { fbp, fbc, addon_for } = req.body;
+    let { items, promo_code, customer_email } = req.body;
+    // After-purchase offer (api/_offers.js): one Rear Seat Cover at the set price, added to a recent order of
+    // front covers. Whatever the browser sent as items is ignored: the order it names decides everything.
+    let addon = null;
+    if (addon_for) {
+      addon = await rearAddonCheck(stripe, supabase, String(addon_for));
+      if (!addon.ok) return res.status(409).json({ error: addon.error, reason: addon.reason });
+      items = [{ id: 'rear-seat-cover', qty: 1 }];
+      promo_code = undefined;                                   // the offer price does not stack with a code
+      if (!customer_email) customer_email = addon.email;
+    }
     if (!items || !items.length) return res.status(400).json({ error: 'No items' });
     const stockCheck = await soldOutCheck(items);
     if (stockCheck && stockCheck.error) return res.status(409).json({ error: stockCheck.error });
@@ -170,6 +183,13 @@ export default async function handler(req, res) {
         } } };
       }
       if (item.id === 'rear-seat-cover') {
+        if (addon) {
+          const first = orderRef(addon.session.payment_intent || addon.session.id, addon.lines.map(l => ({ name: l.description, qty: l.quantity })));
+          return { quantity: 1, price_data: { currency: 'aud', unit_amount: REAR_ADDON.price * 100, product_data: {
+            name: 'Rear Seat Cover',
+            description: `Added to order ${first} at the Front & Back Set price.` + (REAR_PREORDER.on ? ` Pre-order, ships ${REAR_PREORDER.ships}.` : ''),
+          } } };
+        }
         return { quantity: item.qty || 1, price_data: { currency: 'aud', unit_amount: PRICES['rear-seat-cover'] * 100, product_data: {
           name: 'Rear Seat Cover',
           description: REAR_PREORDER.on ? `Pre-order, ships ${REAR_PREORDER.ships}.` : 'Black towelling rear seat cover.',
@@ -181,7 +201,7 @@ export default async function handler(req, res) {
     });
 
     const discount = bundleDiscount(items);
-    const grossTotal = items.reduce((sum, item) => sum + (PRICES[item.id] || 0) * (item.qty || 1), 0);
+    const grossTotal = addon ? REAR_ADDON.price : items.reduce((sum, item) => sum + (PRICES[item.id] || 0) * (item.qty || 1), 0);
     // Free shipping is judged on what the customer actually pays.
     const orderTotal = grossTotal - discount;
     const freeShipping = {
@@ -239,6 +259,7 @@ export default async function handler(req, res) {
         preorder: preorder.map(p => p.sku).join(','),
         preorder_ships: preorder[0] ? preorder[0].ships : '',
         split: split ? '1' : '',
+        addon_for: addon ? String(addon_for) : '',
         meta_fbp: metaContext.fbp,
         meta_fbc: metaContext.fbc,
         meta_ua: metaContext.ua,
@@ -268,6 +289,9 @@ export default async function handler(req, res) {
         : false;
       if (pc?.coupon?.valid && !belowMinimum) promoPc = pc;
     }
+    // Named in the metadata so the webhook knows which code was used even when it is merged with a bundle
+    // saving into one plain coupon (referral rewards depend on this, see api/_offers.js).
+    if (promoPc) params.metadata.promo_code = promoPc.code;
 
     // Stripe allows exactly ONE discount per session, so a bundle order that
     // also carries a valid code gets both merged into a single combined coupon
@@ -281,7 +305,7 @@ export default async function handler(req, res) {
       params.discounts = [{ coupon: await bundleCouponId(discount) }];
     } else if (promoPc) {
       params.discounts = [{ promotion_code: promoPc.id }];
-    } else {
+    } else if (!addon) {
       params.allow_promotion_codes = true;
     }
 
@@ -292,7 +316,7 @@ export default async function handler(req, res) {
     // rejects the whole session if both are sent - so it is only offered when
     // no discount is attached.
     params.after_expiration = {
-      recovery: { enabled: true, allow_promotion_codes: !params.discounts },
+      recovery: { enabled: true, allow_promotion_codes: !params.discounts && !addon },
     };
     // Stripe's default is 24 hours, so the "still in your cart" email arrived a day later.
     // Two hours keeps it while the customer still remembers the cart; the recovery link
@@ -317,6 +341,7 @@ export default async function handler(req, res) {
       if (params.discounts?.[0]?.promotion_code) {
         console.error('Promo rejected at session create, retrying without it:', err.message);
         delete params.discounts;
+        delete params.metadata.promo_code;
         params.allow_promotion_codes = true;
         session = await stripe.checkout.sessions.create(params);
       } else {
