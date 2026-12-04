@@ -23,7 +23,7 @@
     msgs.unshift({ t: 'New: the Rear Seat Cover \u00b7 $109 \u00b7 pre-order, ships end of December', s: 'New: Rear Seat Cover \u00b7 $109', h: 'product-rear-seat-cover.html' });
     // A visitor who arrived on a friend's link (section 2c) keeps seeing that their $10 off is saved.
     try { var fp = JSON.parse(localStorage.getItem('altara-promo') || 'null'); if (fp && /^FRIEND/.test(fp.code || '') && fp.amount_off) msgs.unshift({ t: 'Your friend\u2019s $' + fp.amount_off + ' off is saved \u00b7 it comes off at checkout on orders of $' + (fp.minimum || 80) + ' or more', s: 'Your friend\u2019s $' + fp.amount_off + ' off is saved', h: 'collection.html' }); } catch (e) {}
-    if (Date.now() < Date.parse('2026-12-16T00:00:00+11:00')) msgs.unshift({ t: 'Christmas gifts: order by 15 Dec \u00b7 2 covers $89 \u00b7 delivered free', s: 'Christmas: order by 15 Dec', h: 'collection.html' });
+    if (Date.now() < Date.parse('2026-12-16T00:00:00+11:00')) msgs.unshift({ t: 'Christmas sale: order by 15 Dec \u00b7 2 covers $89 \u00b7 delivered free', s: 'Christmas sale: order by 15 Dec', h: 'collection.html' });
     // Black Friday weekend (26-30 Nov 2026): the ads say "2 covers $89, save $49", so the first thing on the
     // site says it too. Everyday bundle prices, no markdown. Drops out by itself at midnight on 30 Nov (Sydney).
     if (Date.now() < Date.parse('2026-12-01T00:00:00+11:00')) msgs.unshift({ t: 'Black Friday: 2 covers $89 (save $49) \u00b7 4 covers $159 (save $117) \u00b7 delivered free', s: 'Black Friday: 2 covers $89, save $49', h: 'collection.html' });
@@ -94,13 +94,13 @@
 
   /* ───────────── 1b-2. Christmas offer panel (5 to 15 Dec 2026) ─────────────
      Owner, 5 Dec: the store should move on from Black Friday to Christmas. The same panel, in the same two places
-     (collection header, front cover product pages), with the true order-by date. Everyday bundle prices, so it
-     does not say "sale". Not on the Rear Seat Cover page: that cover ships at the end of December, after
+     (collection header, front cover product pages), with the true order-by date. It says "Christmas sale" on the owner's word
+     (5 Dec: "say christmas sale because the price will go higher"): true only while a price rise follows. Not on the Rear Seat Cover page: that cover ships at the end of December, after
      Christmas. It removes itself at midnight on 15 Dec (Sydney), with the Christmas line in the announcement bar. */
   (function () {
     if (Date.now() >= Date.parse('2026-12-16T00:00:00+11:00')) return;
     if (/product-rear-seat-cover/.test(location.pathname)) return;
-    var html = '<p class="bf-h">Christmas</p>' +
+    var html = '<p class="bf-h">Christmas sale</p>' +
       '<ul class="bf-rows">' +
         '<li class="bf-row"><span>2 covers</span><b>$89</b><i>save $49</i></li>' +
         '<li class="bf-row"><span>4 covers</span><b>$159</b><i>save $117</i></li>' +
@@ -109,7 +109,7 @@
     function put(anchor, extra) {
       if (!anchor || $('.bf')) return;
       var el = document.createElement('aside');
-      el.className = 'bf ' + extra; el.setAttribute('aria-label', 'Christmas offer');
+      el.className = 'bf ' + extra; el.setAttribute('aria-label', 'Christmas sale');
       el.innerHTML = html;
       anchor.insertAdjacentElement('afterend', el);
     }
