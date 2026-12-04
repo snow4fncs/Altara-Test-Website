@@ -92,6 +92,31 @@
     put($('#pi-price-display'), 'bf-pdp');
   })();
 
+  /* ───────────── 1b-2. Christmas offer panel (5 to 15 Dec 2026) ─────────────
+     Owner, 5 Dec: the store should move on from Black Friday to Christmas. The same panel, in the same two places
+     (collection header, front cover product pages), with the true order-by date. Everyday bundle prices, so it
+     does not say "sale". Not on the Rear Seat Cover page: that cover ships at the end of December, after
+     Christmas. It removes itself at midnight on 15 Dec (Sydney), with the Christmas line in the announcement bar. */
+  (function () {
+    if (Date.now() >= Date.parse('2026-12-16T00:00:00+11:00')) return;
+    if (/product-rear-seat-cover/.test(location.pathname)) return;
+    var html = '<p class="bf-h">Christmas</p>' +
+      '<ul class="bf-rows">' +
+        '<li class="bf-row"><span>2 covers</span><b>$89</b><i>save $49</i></li>' +
+        '<li class="bf-row"><span>4 covers</span><b>$159</b><i>save $117</i></li>' +
+      '</ul>' +
+      '<p class="bf-foot">Order by 15 Dec · delivered free</p>';
+    function put(anchor, extra) {
+      if (!anchor || $('.bf')) return;
+      var el = document.createElement('aside');
+      el.className = 'bf ' + extra; el.setAttribute('aria-label', 'Christmas offer');
+      el.innerHTML = html;
+      anchor.insertAdjacentElement('afterend', el);
+    }
+    put($('.collection-header .collection-desc'), 'bf-coll');
+    put($('#pi-price-display'), 'bf-pdp');
+  })();
+
   /* ───────────── 1c. Rear Seat Cover in the main menus (pre-order from 29 Nov 2026) ───────────── */
   (function () {
     if (/product-rear-seat-cover/.test(location.pathname)) return;
