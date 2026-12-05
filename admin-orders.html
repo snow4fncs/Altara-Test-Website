@@ -253,6 +253,13 @@
     var st = sku && liveStock[sku] && liveStock[sku].status;
     return st === 'ok' || st === 'low';
   }
+  // 6 Dec 2026: the list keeps itself current (see autoRefresh below). lastLoad = when the orders were last read;
+  // quietLoad = a refresh nobody asked for, which must not redraw the page when nothing changed.
+  var lastLoad = 0, lastSig = '', quietLoad = false, countBase = '';
+  function stamp(){
+    var t = lastLoad ? new Date(lastLoad).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }) : '';
+    countEl.textContent = countBase + (t ? ' · updated ' + t : '');
+  }
   function load(){
     return fetch('/api/stock-level').then(function(r){ return r.ok ? r.json() : {}; }).catch(function(){ return {}; })
       .then(function(lv){ liveStock = lv || {}; })
@@ -264,14 +271,21 @@
       })
       .then(function(d){
         var orders = (d && d.orders) || [];
+        // Nothing changed since the last look (a quiet refresh): leave the page as it is, only move the time on.
+        var sig = JSON.stringify(orders.map(function(o){ return [o.id, o.shipped_at, o.label_printed_at, o.tracking_number, o.review_email_at, o.review_due, (o.items||[]).map(function(i){ return i.sent_at || ''; }).join('|')]; })) + JSON.stringify(liveStock);
+        lastLoad = Date.now();
+        if (quietLoad && sig === lastSig) { stamp(); return; }
+        lastSig = sig;
         lastOrders = orders;
         var unlockDays = (d && d.review_unlock_days) || 5;
         var unshipped = orders.filter(function(o){ return !o.shipped_at; }).length;
         var due = orders.filter(function(o){ return o.review_due; }).length;
         var reviewed = orders.filter(function(o){ return o.has_review; }).length;
-        countEl.textContent = orders.length + ' paid orders · ' + unshipped + ' awaiting dispatch'
+        var total = (d && d.total_paid) || orders.length;
+        countBase = total + ' paid orders' + (total > orders.length ? ' (newest ' + orders.length + ' shown)' : '') + ' · ' + unshipped + ' awaiting dispatch'
           + (due ? ' · ' + due + ' due a review request' : '')
           + (reviewed ? ' · ' + reviewed + ' with a review' : '');
+        stamp();
 
         var askBtn = document.getElementById('ask-reviews');
         askBtn.disabled = !due;
@@ -777,6 +791,30 @@
   document.getElementById('tok').addEventListener('keydown', function(e){ if(e.key==='Enter') document.getElementById('unlock').click(); });
   document.getElementById('refresh').addEventListener('click', function(){ note(''); load().catch(function(e){ note(e.message,true); }); loadStock().catch(function(e){ snote(e.message,true); }); });
   document.getElementById('lock').addEventListener('click', function(){ sessionStorage.removeItem(KEY); show(false); badge.className='stock-badge hide'; });
+
+  // Keep the list current without pressing Refresh: when the page is looked at again after a break, and once a
+  // minute while it stays open. Never while something is being typed (a tracking number), so nothing typed is lost.
+  var refreshing = false;
+  function busyTyping(){
+    var el = document.activeElement;
+    if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return true;
+    var typed = false;
+    Array.prototype.forEach.call(document.querySelectorAll('#tab-orders input[type="text"], #tab-orders input[type="date"]'), function(i){ if (i.value !== i.defaultValue) typed = true; });
+    return typed;
+  }
+  function autoRefresh(minAge){
+    if (!token() || refreshing || document.hidden) return;
+    if (Date.now() - lastLoad < minAge || busyTyping()) return;
+    refreshing = true; quietLoad = true;
+    var y = window.scrollY;
+    load().then(function(){ if (Math.abs(window.scrollY - y) > 2) window.scrollTo(0, y); })
+      .catch(function(){ /* a failed quiet refresh says nothing: the time on the page simply stops moving */ })
+      .then(function(){ refreshing = false; quietLoad = false; });
+  }
+  document.addEventListener('visibilitychange', function(){ autoRefresh(20000); });
+  window.addEventListener('pageshow', function(e){ if (e.persisted) autoRefresh(0); });
+  window.addEventListener('focus', function(){ autoRefresh(20000); });
+  setInterval(function(){ autoRefresh(60000); }, 15000);
 
   if (token()) { show(true); load().catch(function(e){ note(e.message,true); }); loadStock().catch(function(e){ snote(e.message,true); }); } else { show(false); }
 })();

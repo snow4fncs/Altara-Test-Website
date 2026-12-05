@@ -240,6 +240,24 @@ export default async function handler(req, res) {
     }
     if (error) { console.error('Fulfilment list error:', error); return res.status(500).json({ error: 'Could not load orders' }); }
 
+    // An order that still has something to send must never fall off the console because 200 newer orders came in
+    // after it (a Front & Back Set waits weeks for its Rear Seat Cover). So every unshipped order is added to the
+    // newest 200, whatever its age. If this second read fails, the newest 200 are still served.
+    let totalPaid = null;
+    try {
+      const cols = data && data[0] ? Object.keys(data[0]).join(', ') : COLS_LEGACY;
+      const [open, counted] = await Promise.all([
+        supabase.from('orders').select(cols).eq('status', 'paid').is('shipped_at', null)
+          .order('created_at', { ascending: false }).limit(500),
+        supabase.from('orders').select('id', { count: 'exact', head: true }).eq('status', 'paid'),
+      ]);
+      if (open.error) console.error('Fulfilment open-orders read error:', open.error);
+      const seen = new Set((data || []).map(o => o.id));
+      const extra = (open.data || []).filter(o => !seen.has(o.id));
+      if (extra.length) data = (data || []).concat(extra).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+      if (!counted.error && typeof counted.count === 'number') totalPaid = counted.count;
+    } catch (e) { console.error('Fulfilment open-orders read failed:', e && e.message); }
+
     // Who has already written a review. Matched by email rather than by order,
     // because a repeat customer reviews the product once, not once per order -
     // and nobody should be asked again after they have already obliged.
@@ -267,7 +285,8 @@ export default async function handler(req, res) {
         shipped_days_ago: shippedDaysAgo,
       };
     });
-    return res.status(200).json({ orders, review_unlock_days: REVIEW_UNLOCK_DAYS });
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(200).json({ orders, review_unlock_days: REVIEW_UNLOCK_DAYS, total_paid: totalPaid });
   }
 
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
