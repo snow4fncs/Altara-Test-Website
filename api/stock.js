@@ -49,7 +49,9 @@ export function summarise(orders, movements) {
 // Public, coarse stock signal for the product pages (served at /api/stock-level by a rewrite in
 // vercel.json, so it does not count as another serverless function). A band, never the exact count.
 const LOW_AT = 60;
-const RESTOCK = { 'midnight-black': 'soon', 'contrast-white': 'soon' };  // edit when the supplier confirms
+// 9 Dec 2026: the owner has reordered 400 Midnight Black covers, landing mid-January. No Contrast White is on
+// order, so a sold-out white says so without promising a batch ('none' = no date line on the page).
+const RESTOCK = { 'midnight-black': 'mid-January', 'contrast-white': 'none' };  // edit when the supplier confirms
 // Pre-orders: a sold-out colour keeps selling against the incoming batch, with the ship date said
 // plainly everywhere (page, cart, Stripe, email, console). `cap` is how many covers may be pre-sold
 // before the colour falls back to plain sold-out, so a late shipment never over-promises.
@@ -59,7 +61,11 @@ const RESTOCK = { 'midnight-black': 'soon', 'contrast-white': 'soon' };  // edit
 // it under the batch size, so there is always a margin for miscounts and seconds.
 // 25 Nov 2026: the 400-cover batch landed and was booked as received, so pre-orders are off. Turn
 // back on (with a supplier-confirmed date) only for the next batch.
-export const PREORDER = { 'midnight-black': { on: false, ships: 'end of November', cap: 300 } };
+// 9 Dec 2026: on again for the 400-cover batch landing mid-January (owner: "when stock runs out, make the
+// website automatically pre-order ... ship around mid-January"). Nothing changes while black is in stock; the
+// moment fewer than two covers remain, every page, the cart, checkout and the emails switch to pre-order by
+// themselves. cap 300 of 400, as before. Turn off when the batch is booked as received.
+export const PREORDER = { 'midnight-black': { on: true, ships: 'mid-January', cap: 300 } };
 export function preorderFor(sku, remaining) {
   const p = PREORDER[sku];
   return p && p.on && remaining > -p.cap ? p : null;

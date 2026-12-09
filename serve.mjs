@@ -326,13 +326,13 @@ let mockOrders = [
   // Front & Back Set (split shipping): the Twin Set ships now, the Rear Seat Cover waits for its batch.
   { id:'o6', created_at:'2026-11-30T01:15:00Z', customer_email:'test.frontback@example.com', customer_name:'Test Frontback',
     shipping_address:{ line1:'1 Test St', city:'Mosman', state:'NSW', postal_code:'2088', country:'AU' },
-    items:[{name:'Midnight Black Twin Set (Front & Back Set)',qty:1,price:80.13,set:'front-back'},{name:'Rear Seat Cover (Front & Back Set)',qty:1,price:88.87,set:'front-back',preorder:true,ships:'end of December'}],
+    items:[{name:'Midnight Black Twin Set (Front & Back Set)',qty:1,price:80.13,set:'front-back'},{name:'Rear Seat Cover (Front & Back Set)',qty:1,price:88.87,set:'front-back',preorder:true,ships:'mid-January'}],
     total:169, currency:'aud', status:'paid', stripe_payment_intent:'pi_xxxxFRONTBACK1', tracking_number:null, carrier:null,
     shipped_at:null, label_printed_at:null, review_email_at:null, repeat_email_at:null },
   // Rear Seat Cover on its own: a pre-order, nothing to send until the batch lands.
   { id:'o7', created_at:'2026-11-30T04:40:00Z', customer_email:'test.rearonly@example.com', customer_name:'Test Rearonly',
     shipping_address:{ line1:'2 Test Ave', city:'Cronulla', state:'NSW', postal_code:'2230', country:'AU' },
-    items:[{name:'Rear Seat Cover',qty:1,price:109,preorder:true,ships:'end of December'}],
+    items:[{name:'Rear Seat Cover',qty:1,price:109,preorder:true,ships:'mid-January'}],
     total:109, currency:'aud', status:'paid', stripe_payment_intent:'pi_xxxxREARONLY1', tracking_number:null, carrier:null,
     shipped_at:null, label_printed_at:null, review_email_at:null, repeat_email_at:null },
 ];
@@ -481,7 +481,14 @@ const server = http.createServer(async (req, res) => {
   if (rawPath === '/api/stock-level') {
     // Local stand-in for the public stock signal, matching live since the black batch landed on 25 Nov 2026.
     // To see the other states: { status: 'preorder', ships: '<date>', restock: '<date>' } or { status: 'out' }.
-    return send(res, 200, { 'midnight-black': { status: 'ok' }, 'contrast-white': { status: 'ok' } });
+    // Switch the local state with /api/stock-level?dev=preorder (black sold out, selling as a pre-order),
+    // ?dev=whiteout (also white sold out, no batch on order) or ?dev=ok. It stays until changed or restarted.
+    const dev = query.get('dev');
+    if (dev) globalThis.__devStock = dev;
+    const st = globalThis.__devStock || 'ok';
+    const black = st === 'ok' ? { status: 'ok' } : { status: 'preorder', ships: 'mid-January', restock: 'mid-January' };
+    const white = st === 'whiteout' ? { status: 'out', restock: 'none' } : { status: 'ok' };
+    return send(res, 200, { 'midnight-black': black, 'contrast-white': white });
   }
   if (rawPath === '/api/waitlist' && req.method === 'POST') {
     let b = ''; req.on('data', c => b += c); return req.on('end', () => { console.log('  [waitlist] ' + b); send(res, 200, { success: true }); });

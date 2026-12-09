@@ -18,3 +18,7 @@ white-site/transition.js
 
 # Temporary copies written by tools/site/test-offers.mjs
 api/.test-offers-*.mjs
+
+# Private research (never part of the public site)
+research_notes/
+reports/

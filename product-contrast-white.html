@@ -1159,7 +1159,7 @@
     <div class="fbc">
       <a class="fbc-link" href="product-rear-seat-cover.html?v=set&amp;c=contrast-white">
         <img src="Product Photos/opt/frontback-contrast-white-320.jpg" alt="" width="120" height="75" loading="lazy" decoding="async">
-        <span class="fbc-body"><span class="fbc-tag">Complete the car &middot; save $29</span><strong>Front &amp; Back Set &middot; $169</strong><em>Two front covers and the new Rear Seat Cover. <b>Your front covers ship now</b>; the rear is a pre-order and follows end of December.</em></span>
+        <span class="fbc-body"><span class="fbc-tag">Complete the car &middot; save $29</span><strong>Front &amp; Back Set &middot; $169</strong><em>Two front covers and the new Rear Seat Cover. <b>Your front covers ship now</b>; the rear is a pre-order and follows mid-January.</em></span>
       </a>
       <button type="button" class="fbc-add" data-fb="frontback-contrast-white">Add the set &middot; $169</button>
     </div>
@@ -1515,7 +1515,7 @@
     if (blackOut && document.getElementById('pack-mixed')) { document.getElementById('pack-mixed').classList.add('is-soldout'); document.getElementById('pack-mixed').disabled = true; if (selectedPack === 'mixed') { selectedPack = 'twin'; } }
     if (me && me.status === 'preorder') {
       // this colour is a pre-order: buying works as normal, the ship date is said everywhere the eye lands
-      var ships = me.ships || 'end of November';
+      var ships = me.ships || 'mid-January';
       window.__preorderShip = ships;
       document.body.classList.add('is-preorder');
       var pp = document.getElementById('pi-price-display');
@@ -1535,6 +1535,8 @@
           bd.style.left = (r.left - pr.left) + 'px'; bd.style.right = 'auto'; bd.style.width = r.width + 'px'; bd.style.bottom = (pr.bottom - r.bottom) + 'px'; };
         place(); window.addEventListener('resize', place); var mi = pa.querySelector('.ph-main-img'); if (mi) { mi.addEventListener('load', place); if (window.ResizeObserver) new ResizeObserver(place).observe(mi); }
       }
+      // the Front & Back Set card: with this colour on pre-order, the whole set ships together
+      var fe = document.querySelector('.fbc-body em'); if (fe) fe.innerHTML = 'Two front covers and the new Rear Seat Cover. <b>Pre-order</b>: the whole set ships together ' + (/^end of/i.test(ships) ? 'at the ' : /^(mid|early|late)/i.test(ships) ? 'in ' : '') + ships + '.';
       var ab = document.getElementById('add-to-cart-btn'); if (ab) ab.textContent = 'Pre-order · Add to Cart';
       var sb = document.getElementById('satc-btn'); if (sb) sb.textContent = 'Pre-order';
       document.querySelectorAll('.pi-step-s').forEach(function (st) { if (/Same day/.test(st.textContent)) st.textContent = 'Ships ' + ships; });
@@ -1549,13 +1551,13 @@
     var price = document.getElementById('pi-price-display');
     if (price && !document.getElementById('pi-soldout-top')) {
       var top = document.createElement('p'); top.id = 'pi-soldout-top'; top.className = 'pi-soldout-top';
-      top.innerHTML = '<span class="pi-ls-dot" aria-hidden="true"></span><strong>Sold out</strong><span>Next batch lands ' + (/^end of/i.test(me.restock || '') ? 'at the ' : '') + (me.restock || 'soon') + '.</span><a href="#pi-wait">Notify me</a>';
+      top.innerHTML = '<span class="pi-ls-dot" aria-hidden="true"></span><strong>Sold out</strong>' + (me.restock === 'none' ? '' : '<span>Next batch lands ' + (/^end of/i.test(me.restock || '') ? 'at the ' : /^(mid|early|late)/i.test(me.restock || '') ? 'in ' : '') + (me.restock || 'soon') + '.</span>') + '<a href="#pi-wait">Notify me</a>';
       price.insertAdjacentElement('afterend', top);
       top.querySelector('a').addEventListener('click', function (e) { e.preventDefault(); wait.hidden = false; wait.scrollIntoView({ block: 'center', behavior: 'smooth' }); wait.querySelector('input').focus(); });
     }
     var area = document.querySelector('.ph-image-area');
     if (area && !area.querySelector('.ph-soldout')) { area.style.position = 'relative'; var b = document.createElement('span'); b.className = 'ph-soldout'; b.textContent = 'Sold out'; area.appendChild(b); }
-    if (el) { el.hidden = false; el.innerHTML = '<span class="pi-ls-dot" aria-hidden="true"></span>Sold out<span class="pi-ls-note">Next batch lands ' + (/^end of/i.test(me.restock || '') ? 'at the ' : '') + (me.restock || 'soon') + '</span>'; }
+    if (el) { el.hidden = false; el.innerHTML = '<span class="pi-ls-dot" aria-hidden="true"></span>Sold out' + (me.restock === 'none' ? '' : '<span class="pi-ls-note">Next batch lands ' + (/^end of/i.test(me.restock || '') ? 'at the ' : /^(mid|early|late)/i.test(me.restock || '') ? 'in ' : '') + (me.restock || 'soon') + '</span>'); }
     ['pack-single', 'pack-twin', 'pack-mixed', 'pack-fullcar'].forEach(function (id) { var b = document.getElementById(id); if (b) { b.classList.add('is-soldout'); b.disabled = true; } });
     // Swap the buy buttons for fresh nodes so the add-to-cart listeners are gone, then make them open the waitlist.
     var swap = function (id, label, scroll) { var b = document.getElementById(id); if (!b) return; var n = b.cloneNode(true); n.textContent = label; n.removeAttribute('onclick'); b.parentNode.replaceChild(n, b);

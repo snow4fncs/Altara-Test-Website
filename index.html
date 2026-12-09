@@ -1615,7 +1615,7 @@
       <p class="rb-ey">New &middot; Rear Seat Cover</p>
       <h2 class="rb-h">Now the<br><em>back seat.</em></h2>
       <p class="rb-p">The whole rear bench in our black towelling: headrest straps, seat belt openings and a non-slip backing.</p>
-      <p class="rb-price"><b>$109</b><span>Pre-order &middot; ships end of December</span></p>
+      <p class="rb-price"><b>$109</b><span>Pre-order &middot; ships mid-January</span></p>
       <a href="product-rear-seat-cover.html" class="btn-white">Pre-order the Rear Seat Cover</a>
       <a href="product-rear-seat-cover.html?v=set" class="rb-set">Or the whole car: Front &amp; Back Set, $169 <span>(save $29)</span></a>
     </div>
@@ -1679,7 +1679,7 @@
         <div class="range-tile-body">
           <span class="range-tile-num">Rear bench &middot; new</span>
           <h3 class="range-tile-name">Rear Seat <em>Cover</em></h3>
-          <p class="range-tile-desc">The whole back seat, one piece. $109, pre-order, ships end of December.</p>
+          <p class="range-tile-desc">The whole back seat, one piece. $109, pre-order, ships mid-January.</p>
           <span class="range-tile-link">Explore</span>
         </div>
       </a>
@@ -2312,18 +2312,23 @@
   </script>
   <script>
     fetch('/api/stock-level').then(function (r) { return r.ok ? r.json() : {}; }).then(function (lv) {
-      var mb = lv['midnight-black']; if (!mb || (mb.status !== 'out' && mb.status !== 'preorder')) return;
+      // Either colour can be on pre-order or sold out (9 Dec 2026: white has no batch on order).
+      ['midnight-black', 'contrast-white'].forEach(function (colour) {
+      var mb = lv[colour]; if (!mb || (mb.status !== 'out' && mb.status !== 'preorder')) return;
       var pre = mb.status === 'preorder';
-      document.querySelectorAll('a[href="product-midnight-black.html"]').forEach(function (a) {
+      document.querySelectorAll('a[href="product-' + colour + '.html"]').forEach(function (a) {
         var box = a.querySelector('.range-tile-img-box, .product-tile-img-wrap'); if (!box) return;
         box.style.position = 'relative';
         if (pre) {
           var rw = document.createElement('div'); rw.className = 'pre-ribbon-wrap'; rw.innerHTML = '<span class="pre-ribbon">Pre-order</span>'; box.appendChild(rw);
-          var bd = document.createElement('div'); bd.className = 'pre-band'; bd.innerHTML = '<span>Ships <strong>' + (mb.ships || 'end of November') + '</strong></span>'; box.appendChild(bd);
-        } else { var b = document.createElement('span'); b.className = 'tile-soldout'; b.textContent = 'Sold out · back ' + (mb.restock || 'soon'); box.appendChild(b); }
+          var bd = document.createElement('div'); bd.className = 'pre-band'; bd.innerHTML = '<span>Ships <strong>' + (mb.ships || 'mid-January') + '</strong></span>'; box.appendChild(bd);
+        } else { var b = document.createElement('span'); b.className = 'tile-soldout'; b.textContent = mb.restock === 'none' ? 'Sold out' : 'Sold out · back ' + (mb.restock || 'soon'); box.appendChild(b); }
         var link = a.querySelector('.range-tile-link, .product-tile-explore'); if (link) link.textContent = pre ? 'Pre-order now' : 'Join the waitlist';
       });
-      if (pre) return;
+      });
+      // Black sold out with no pre-order: the main button points at white, but only while white can be bought.
+      var blk = lv['midnight-black'], wht = lv['contrast-white'];
+      if (!blk || blk.status !== 'out' || (wht && wht.status === 'out')) return;
       var hero = document.querySelector('a.btn-primary[href="product-midnight-black.html"]');
       if (hero) { hero.href = 'product-contrast-white.html'; hero.textContent = 'Shop Contrast White'; }
     }).catch(function () {});

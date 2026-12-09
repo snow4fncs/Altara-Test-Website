@@ -1485,7 +1485,7 @@
           ? '<strong>+$' + delta + '</strong> &middot; ' + (fourCovers ? 'Full Car pricing, $' + Math.round(thenPay) + ' for four covers' : 'Twin Set pricing, $' + Math.round(thenPay) + ' for the pair')
           : '$89 &middot; free shipping';
         if (fourCovers && delta < offer.price) offer.label = 'Second set for the other car, or the back row';
-        var preNote = (offer.id.indexOf('midnight-black') === 0 && window.__stock && window.__stock['midnight-black'] && window.__stock['midnight-black'].status === 'preorder') ? ' <span class="xsell-pre">pre-order &middot; ships ' + (window.__stock['midnight-black'].ships || 'end of November') + '</span>' : '';
+        var preNote = (offer.id.indexOf('midnight-black') === 0 && window.__stock && window.__stock['midnight-black'] && window.__stock['midnight-black'].status === 'preorder') ? ' <span class="xsell-pre">pre-order &middot; ships ' + (window.__stock['midnight-black'].ships || 'mid-January') + '</span>' : '';
         slot.innerHTML = '<div class="xsell">'
           + '<img src="' + offer.image + '" alt="">'
           + '<div class="xsell-info"><span class="xsell-k">' + offer.label + '</span>'
@@ -1573,15 +1573,19 @@
     // ─── Stripe Checkout ───
     // Stock state per cart row: sold out blocks checkout, a pre-order says its ship date.
     function stockNote(id) {
-      if (/^frontback-/.test(String(id))) return '<p class="cart-item-meta cart-split"><span><b>Ships now</b> the two front covers</span><span><b>Pre-order</b> the Rear Seat Cover, follows end of December in a second parcel, no extra cost</span></p>';
+      if (/^frontback-/.test(String(id))) {
+        var fs = window.__stock && window.__stock[String(id).replace('frontback-', '')];
+        if (fs && fs.status === 'preorder') return '<p class="cart-item-meta cart-preorder">Pre-order · the whole set ships together ' + (fs.ships || 'mid-January') + '</p>';
+        return '<p class="cart-item-meta cart-split"><span><b>Ships now</b> the two front covers</span><span><b>Pre-order</b> the Rear Seat Cover, follows mid-January in a second parcel, no extra cost</span></p>';
+      }
       if (String(id) === 'rear-seat-cover') {
-        var withFront = false; try { withFront = getCart().items.some(function (i) { return /^(midnight-black|contrast-white)/.test(i.id); }); } catch (e) {}
-        return '<p class="cart-item-meta cart-preorder">Pre-order · ships end of December' + (withFront ? ' · your front covers go now, this follows in a second parcel' : '') + '</p>';
+        var withFront = false; try { withFront = getCart().items.some(function (i) { var st = window.__stock && window.__stock[String(i.id).replace('-twin', '')]; return /^(midnight-black|contrast-white)/.test(i.id) && !(st && st.status === 'preorder'); }); } catch (e) {}
+        return '<p class="cart-item-meta cart-preorder">Pre-order · ships mid-January' + (withFront ? ' · your front covers go now, this follows in a second parcel' : '') + '</p>';
       }
       var s = window.__stock && window.__stock[String(id).replace('-twin', '')];
       if (!s) return '';
       if (s.status === 'out') return '<p class="cart-item-meta cart-soldout">Sold out · remove to continue, or join the waitlist on the product page</p>';
-      if (s.status === 'preorder') return '<p class="cart-item-meta cart-preorder">Pre-order · ships ' + (s.ships || 'end of November') + '</p>';
+      if (s.status === 'preorder') return '<p class="cart-item-meta cart-preorder">Pre-order · ships ' + (s.ships || 'mid-January') + '</p>';
       return '';
     }
     function cartHasPreorder() {
@@ -1791,10 +1795,10 @@
     var hasFront=its.some(function(i){ return /^(midnight-black|contrast-white|frontback-)/.test(i.id); });
     var frontPre=its.some(function(i){ var s=window.__stock&&window.__stock[String(i.id).replace('-twin','').replace('frontback-','')]; return s&&s.status==='preorder'; });
     if(hasRear && hasFront && !frontPre){
-      el.innerHTML='Front covers ship <strong style="color:var(--gold)">now</strong> &middot; Rear Seat Cover follows end of December'; return;
+      el.innerHTML='Front covers ship <strong style="color:var(--gold)">now</strong> &middot; Rear Seat Cover follows mid-January'; return;
     }
     if(typeof cartHasPreorder==='function' && cartHasPreorder()){
-      var ps=its.map(function(i){ var s=window.__stock&&window.__stock[String(i.id).replace('-twin','')]; return s&&s.ships; }).filter(Boolean)[0]||(hasRear?'end of December':'end of November');
+      var ps=its.map(function(i){ var s=window.__stock&&window.__stock[String(i.id).replace('-twin','')]; return s&&s.ships; }).filter(Boolean)[0]||(hasRear?'mid-January':'mid-January');
       el.textContent='Pre-order in cart \u00b7 ships '+ps+' \u00b7 tracked with Australia Post'; return;
     }
     var n=new Date(new Date().toLocaleString('en-US',{timeZone:'Australia/Sydney'}));
@@ -1809,6 +1813,8 @@
 })();
 </script>
   <script src="/alpine.js" defer></script>
-  <script>document.addEventListener('DOMContentLoaded', function(){ if (window.alpineSetOffer && typeof renderCart === 'function') renderCart(); });</script>
+  <script>document.addEventListener('DOMContentLoaded', function(){ if (window.alpineSetOffer && typeof renderCart === 'function') renderCart(); });
+  // the add-on offer's wording depends on the live stock signal (a pre-order colour does not "ship now")
+  document.addEventListener('alpine:stock', function(){ if (typeof renderCart === 'function') renderCart(); });</script>
 </body>
 </html>

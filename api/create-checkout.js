@@ -71,7 +71,7 @@ const PRICES = {
 };
 
 // The Rear Seat Cover is sold as a pre-order until its batch lands. Turn `on` off then.
-export const REAR_PREORDER = { on: true, sku: 'rear-seat', label: 'Rear Seat Cover', ships: 'end of December' };
+export const REAR_PREORDER = { on: true, sku: 'rear-seat', label: 'Rear Seat Cover', ships: 'mid-January' };
 const isFrontCover = id => /^(midnight-black|contrast-white)(-twin)?$/.test(String(id));
 
 const FREE_SHIP_THRESHOLD = 80;
@@ -179,7 +179,9 @@ export default async function handler(req, res) {
       if (isFrontBack(item.id)) {
         return { quantity: item.qty || 1, price_data: { currency: 'aud', unit_amount: FRONTBACK_PRICE * 100, product_data: {
           name: FRONTBACK[item.id].name,
-          description: `${FRONTBACK[item.id].colour} Twin Set ships now. Rear Seat Cover is a pre-order, ships ${REAR_PREORDER.ships}.`,
+          description: preorder.some(p => p.sku === SKU_OF[item.id])
+            ? `Pre-order: the ${FRONTBACK[item.id].colour} Twin Set and the Rear Seat Cover ship together ${preorder[0].ships}.`
+            : `${FRONTBACK[item.id].colour} Twin Set ships now. Rear Seat Cover is a pre-order, ships ${REAR_PREORDER.ships}.`,
         } } };
       }
       if (item.id === 'rear-seat-cover') {
@@ -271,7 +273,9 @@ export default async function handler(req, res) {
     if (split) {
       params.custom_text = { submit: { message: `Your front covers ship now. The Rear Seat Cover is a pre-order: it follows ${REAR_PREORDER.ships} in a second parcel, at no extra cost. Full refund on it any time before it leaves. We email tracking for each parcel.` } };
     } else if (preorder.length) {
-      params.custom_text = { submit: { message: `Pre-order: ${preorder.map(p => p.label).join(' and ')} ships ${preorder[0].ships}` + (hasFront && preorder.some(p => p.sku === REAR_PREORDER.sku) ? ', and the rest of this order ships with it' : '') + `. Full refund any time before it leaves, just reply to your order email. We email tracking the day it ships.` } };
+      // "The rest ships with it" only when something in the order is NOT itself a pre-order.
+      const frontInStock = items.some(i => (isFrontCover(i.id) || isFrontBack(i.id)) && !preorder.some(p => p.sku === SKU_OF[i.id]));
+      params.custom_text = { submit: { message: `Pre-order: ${preorder.map(p => p.label).join(' and ')} ${preorder.length > 1 ? 'ship' : 'ships'} ${preorder[0].ships}` + (frontInStock && preorder.some(p => p.sku === REAR_PREORDER.sku) ? ', and the rest of this order ships with it' : '') + `. Full refund any time before it leaves, just reply to your order email. We email tracking the day it ships.` } };
     }
 
     // The cart validated this before checkout; re-verify here because the

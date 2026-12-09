@@ -862,7 +862,7 @@
 <script>
   fetch('/api/stock-level').then(function (r) { return r.ok ? r.json() : {}; }).then(function (lv) {
     var mb = lv['midnight-black'] || {}, el = document.getElementById('adv-stock'), b = document.getElementById('adv-cta-mb');
-    if (mb.status === 'preorder') { if (b) b.textContent = 'Midnight Black · pre-order · ships ' + (mb.ships || 'end of November'); if (el) el.textContent = 'Contrast White ships today. Midnight Black is a pre-order for the batch landing ' + (/^end of/i.test(mb.ships || 'end of November') ? 'at the ' : '') + (mb.ships || 'end of November') + '.'; }
+    if (mb.status === 'preorder') { if (b) b.textContent = 'Midnight Black · pre-order · ships ' + (mb.ships || 'mid-January'); if (el) el.textContent = 'Contrast White ships today. Midnight Black is a pre-order for the batch landing ' + (/^end of/i.test(mb.ships || 'mid-January') ? 'at the ' : /^(mid|early|late)/i.test(mb.ships || 'mid-January') ? 'in ' : '') + (mb.ships || 'mid-January') + '.'; }
     else if (mb.status === 'out') { if (b) b.textContent = 'Midnight Black · sold out · join the waitlist'; if (el) el.textContent = 'Contrast White ships today.'; }
   }).catch(function () {});
 </script>

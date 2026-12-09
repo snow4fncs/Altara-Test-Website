@@ -435,7 +435,7 @@ export default async function handler(req, res) {
         first, ref, trackingNumber: num, carrier: car,
         suburb: order.shipping_address?.city || '',
         trackUrl: trackUrl(car, num),
-        followsWhat, followsWhen: later[0].ships || 'end of December',
+        followsWhat, followsWhen: later[0].ships || 'mid-January',
       }),
       tag: 'shipped_part',
     }) : { sent: false, reason: 'not_requested' };

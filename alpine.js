@@ -8,6 +8,34 @@
   var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
 
+  // The stock signal last seen in this visit (saved by the fetch at the foot of this file), so every page after the
+  // first knows at once whether Midnight Black is in stock, on pre-order or sold out, with no flash of the wrong line.
+  function cachedStock() { try { return JSON.parse(sessionStorage.getItem('altara-stock') || '{}') || {}; } catch (e) { return {}; } }
+  function stockOf(lv, colour) { return (lv && lv[colour]) || {}; }
+  // Christmas delivery can only be promised for what ships now. While Midnight Black (the main product) is a
+  // pre-order or sold out, the "order by 15 Dec" lines are replaced by the true ship date.
+  function christmasLine(lv) {
+    var b = stockOf(lv, 'midnight-black');
+    if (b.status === 'preorder') return { t: 'Midnight Black: pre-order now \u00b7 ships ' + (b.ships || 'mid-January') + ' \u00b7 2 covers $89 \u00b7 delivered free', s: 'Midnight Black: pre-order \u00b7 ships ' + (b.ships || 'mid-January'), h: 'product-midnight-black.html' };
+    if (b.status === 'out') return { t: 'Midnight Black is sold out' + (b.restock && b.restock !== 'none' ? ' \u00b7 back ' + b.restock : ''), s: 'Midnight Black is sold out', h: 'collection.html' };
+    return null;
+  }
+  function panelFoot(lv) {
+    var page = document.body.getAttribute('data-product'), mine = stockOf(lv, page), b = stockOf(lv, 'midnight-black');
+    if (page && mine.status === 'preorder') return 'Pre-order \u00b7 ships ' + (mine.ships || 'mid-January') + ' \u00b7 delivered free';
+    if (page && mine.status === 'out') return '';   // sold out: the panel is removed (see __alpineStockNotices)
+    if (!page && (b.status === 'preorder' || b.status === 'out')) return 'Delivered free';
+    return 'Order by 15 Dec \u00b7 delivered free';
+  }
+  // Applied again when the live signal arrives, in case it differs from what this visit last saw.
+  window.__alpineStockNotices = function (lv) {
+    var m = christmasLine(lv), a = $('.announce-bar .ab-msg[data-k="xmas"]'), f = $('.bf .bf-foot');
+    if (a) { var narrowNow = window.matchMedia('(max-width: 768px)').matches;
+      if (m) { a.textContent = narrowNow ? m.s : m.t; a.setAttribute('href', m.h); }
+      else { a.textContent = narrowNow ? 'Christmas sale: order by 15 Dec' : 'Christmas sale: order by 15 Dec \u00b7 2 covers $89 \u00b7 delivered free'; a.setAttribute('href', 'collection.html'); } }
+    if (f) { var ft = panelFoot(lv); if (ft) f.textContent = ft; else { var bfEl = $('.bf'); if (bfEl) bfEl.remove(); } }
+  };
+
   /* ───────────── 1. Announcement carousel ───────────── */
   (function () {
     var bar = $('.announce-bar'); if (!bar) return;
@@ -20,10 +48,10 @@
     // Christmas (to 15 Dec 2026): the order-by date the ads give, said on the site too. Australia Post's own
     // Parcel Post cut-off is 21 Dec interstate, so 15 Dec leaves six days. Second behind the Black Friday line
     // until 30 Nov, first from 1 Dec, gone by itself at midnight on 15 Dec (Sydney).
-    msgs.unshift({ t: 'New: the Rear Seat Cover \u00b7 $109 \u00b7 pre-order, ships end of December', s: 'New: Rear Seat Cover \u00b7 $109', h: 'product-rear-seat-cover.html' });
+    msgs.unshift({ t: 'New: the Rear Seat Cover \u00b7 $109 \u00b7 pre-order, ships mid-January', s: 'New: Rear Seat Cover \u00b7 $109', h: 'product-rear-seat-cover.html' });
     // A visitor who arrived on a friend's link (section 2c) keeps seeing that their $10 off is saved.
     try { var fp = JSON.parse(localStorage.getItem('altara-promo') || 'null'); if (fp && /^FRIEND/.test(fp.code || '') && fp.amount_off) msgs.unshift({ t: 'Your friend\u2019s $' + fp.amount_off + ' off is saved \u00b7 it comes off at checkout on orders of $' + (fp.minimum || 80) + ' or more', s: 'Your friend\u2019s $' + fp.amount_off + ' off is saved', h: 'collection.html' }); } catch (e) {}
-    if (Date.now() < Date.parse('2026-12-16T00:00:00+11:00')) msgs.unshift({ t: 'Christmas sale: order by 15 Dec \u00b7 2 covers $89 \u00b7 delivered free', s: 'Christmas sale: order by 15 Dec', h: 'collection.html' });
+    if (Date.now() < Date.parse('2026-12-16T00:00:00+11:00')) { var xm = christmasLine(cachedStock()) || { t: 'Christmas sale: order by 15 Dec \u00b7 2 covers $89 \u00b7 delivered free', s: 'Christmas sale: order by 15 Dec', h: 'collection.html' }; xm.k = 'xmas'; msgs.unshift(xm); }
     // Black Friday weekend (26-30 Nov 2026): the ads say "2 covers $89, save $49", so the first thing on the
     // site says it too. Everyday bundle prices, no markdown. Drops out by itself at midnight on 30 Nov (Sydney).
     if (Date.now() < Date.parse('2026-12-01T00:00:00+11:00')) msgs.unshift({ t: 'Black Friday: 2 covers $89 (save $49) \u00b7 4 covers $159 (save $117) \u00b7 delivered free', s: 'Black Friday: 2 covers $89, save $49', h: 'collection.html' });
@@ -32,7 +60,7 @@
     var chev = function (d) { return '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="' + (d < 0 ? '15 18 9 12 15 6' : '9 18 15 12 9 6') + '"/></svg>'; };
     bar.innerHTML =
       '<button type="button" class="ab-arrow ab-prev" aria-label="Previous message">' + chev(-1) + '</button>' +
-      '<div class="ab-track" aria-live="polite">' + msgs.map(function (m, i) { return '<a class="ab-msg' + (i ? '' : ' is-on') + '" href="' + m.h + '"' + (i ? ' tabindex="-1" aria-hidden="true"' : '') + '>' + esc(label(m)) + '</a>'; }).join('') + '</div>' +
+      '<div class="ab-track" aria-live="polite">' + msgs.map(function (m, i) { return '<a class="ab-msg' + (i ? '' : ' is-on') + '" href="' + m.h + '"' + (m.k ? ' data-k="' + m.k + '"' : '') + (i ? ' tabindex="-1" aria-hidden="true"' : '') + '>' + esc(label(m)) + '</a>'; }).join('') + '</div>' +
       '<button type="button" class="ab-arrow ab-next" aria-label="Next message">' + chev(1) + '</button>' +
       '<div class="ab-dots" role="tablist" aria-label="Announcements">' + msgs.map(function (m, i) { return '<button type="button" class="ab-dot' + (i ? '' : ' is-on') + '" role="tab" aria-label="Message ' + (i + 1) + '" aria-selected="' + (i ? 'false' : 'true') + '"></button>'; }).join('') + '</div>';
     bar.classList.add('ab-carousel');
@@ -95,7 +123,7 @@
   /* ───────────── 1b-2. Christmas offer panel (5 to 15 Dec 2026) ─────────────
      Owner, 5 Dec: the store should move on from Black Friday to Christmas. The same panel, in the same two places
      (collection header, front cover product pages), with the true order-by date. It says "Christmas sale" on the owner's word
-     (5 Dec: "say christmas sale because the price will go higher"): true only while a price rise follows. Not on the Rear Seat Cover page: that cover ships at the end of December, after
+     (5 Dec: "say christmas sale because the price will go higher"): true only while a price rise follows. Not on the Rear Seat Cover page: that cover ships in mid-January, after
      Christmas. It removes itself at midnight on 15 Dec (Sydney), with the Christmas line in the announcement bar. */
   (function () {
     if (Date.now() >= Date.parse('2026-12-16T00:00:00+11:00')) return;
@@ -105,7 +133,7 @@
         '<li class="bf-row"><span>2 covers</span><b>$89</b><i>save $49</i></li>' +
         '<li class="bf-row"><span>4 covers</span><b>$159</b><i>save $117</i></li>' +
       '</ul>' +
-      '<p class="bf-foot">Order by 15 Dec · delivered free</p>';
+      '<p class="bf-foot">' + esc(panelFoot(cachedStock())) + '</p>';
     function put(anchor, extra) {
       if (!anchor || $('.bf')) return;
       var el = document.createElement('aside');
@@ -141,10 +169,10 @@
   var PRODUCTS = {
     'midnight-black-twin': { name: 'Midnight Black Twin Set', price: 89, image: 'Product Photos/opt/twin-set-midnight-black-320.jpg', colour: 'midnight-black' },
     'contrast-white-twin': { name: 'Contrast White Twin Set', price: 89, image: 'Product Photos/opt/twin-set-contrast-white-320.jpg', colour: 'contrast-white' },
-    'rear-seat-cover': { name: 'Rear Seat Cover', price: 109, image: 'Product Photos/opt/rear-pro-sq-480.jpg', colour: 'rear-seat', preorder: 'end of December' },
+    'rear-seat-cover': { name: 'Rear Seat Cover', price: 109, image: 'Product Photos/opt/rear-pro-sq-480.jpg', colour: 'rear-seat', preorder: 'mid-January' },
     // Front & Back Set: the colour's Twin Set ($89) plus the Rear Seat Cover ($109) for $169. Fronts ship now, the rear follows.
-    'frontback-midnight-black': { name: 'Front & Back Set · Midnight Black', price: 169, worth: 198, image: 'Product Photos/opt/frontback-midnight-black-320.jpg', colour: 'midnight-black', split: 'end of December' },
-    'frontback-contrast-white': { name: 'Front & Back Set · Contrast White', price: 169, worth: 198, image: 'Product Photos/opt/frontback-contrast-white-320.jpg', colour: 'contrast-white', split: 'end of December' },
+    'frontback-midnight-black': { name: 'Front & Back Set · Midnight Black', price: 169, worth: 198, image: 'Product Photos/opt/frontback-midnight-black-320.jpg', colour: 'midnight-black', split: 'mid-January' },
+    'frontback-contrast-white': { name: 'Front & Back Set · Contrast White', price: 169, worth: 198, image: 'Product Photos/opt/frontback-contrast-white-320.jpg', colour: 'contrast-white', split: 'mid-January' },
     'midnight-black': { name: 'Midnight Black', price: 69, image: 'Product Photos/opt/img7-320.jpg', colour: 'midnight-black' },
     'contrast-white': { name: 'Contrast White', price: 69, image: 'Product Photos/opt/img1-320.jpg', colour: 'contrast-white' }
   };
@@ -171,7 +199,7 @@
     var b = $('#nav-cart-badge'); if (!b) return;
     var n = count(readCart()); b.textContent = n ? String(n) : ''; b.classList.toggle('visible', n > 0);
   }
-  function isPreorder(colour) { var s = STOCK[colour]; return !!(s && s.status === 'preorder'); }
+  function isPreorder(colour) { var s = STOCK[colour] || cachedStock()[colour]; return !!(s && s.status === 'preorder'); }   // falls back to this visit's last signal until the live one arrives
   function isOut(colour) { var s = STOCK[colour]; return !!(s && s.status === 'out'); }
 
   window.alpineAdd = function (id, qty, source) {
@@ -214,15 +242,15 @@
     var alone = kind === 'rear' ? PRODUCTS['rear-seat-cover'].price : kind === 'fronts' ? PRODUCTS[colour + '-twin'].price : 0;
     var save = alone - delta;
     if (save <= 0) return null;                                                                   // nothing to offer
-    var end = set.split || 'end of December';
+    var end = set.split || 'mid-January', when = function (d) { return (/^end of/i.test(d) ? 'at the ' : /^(mid|early|late)/i.test(d) ? 'in ' : '') + d; };
     return {
       kind: kind, setId: setId, colour: colour, delta: delta, alone: alone, save: save, after: after,
       image: kind === 'fronts' ? PRODUCTS[colour + '-twin'].image : PRODUCTS['rear-seat-cover'].image,
       label: kind === 'rear' ? 'Add the back seat' : kind === 'fronts' ? 'Add the front pair' : 'Front & Back Set price',
       name: kind === 'rear' ? 'Rear Seat Cover' : kind === 'fronts' ? COLOUR_NAME[colour] + ' Twin Set' : 'Your covers, priced as the set',
       price: kind === 'merge' ? 'Save $' + save : '+$' + delta, was: kind === 'merge' ? '' : '$' + alone,
-      note: kind === 'rear' ? 'Pre-order: follows at the ' + end + '. Your front covers still ship now.'
-          : kind === 'fronts' ? 'The front covers ship now. The Rear Seat Cover follows at the ' + end + '.'
+      note: kind === 'rear' ? (isPreorder(colour) ? 'Pre-order: ships with your front covers ' + when(end) + ', in one parcel.' : 'Pre-order: follows ' + when(end) + '. Your front covers still ship now.')
+          : kind === 'fronts' ? (isPreorder(colour) ? 'Pre-order: both ship together ' + when(end) + '.' : 'The front covers ship now. The Rear Seat Cover follows ' + when(end) + '.')
           : 'The same covers for $' + set.price + ', not $' + (set.price + save) + '.',
       cta: kind === 'merge' ? 'Apply' : '+ Add'
     };
@@ -295,7 +323,7 @@
       items.innerHTML = c.items.map(function (i) {
         var p = PRODUCTS[i.id] || {}; var pre = !!p.preorder || isPreorder(p.colour || '');
         return '<div class="ald-item" data-id="' + esc(i.id) + '"><img src="' + esc(i.image || p.image || '') + '" alt="" width="64" height="64">' +
-          '<div class="ald-item-info"><p class="ald-item-name">' + esc(i.name) + '</p>' + (p.split ? '<p class="ald-item-note">Front covers ship now · Rear Seat Cover is a pre-order, follows ' + esc(p.split) + '</p>' : pre ? '<p class="ald-item-note">Pre-order · ships ' + esc(p.preorder || (STOCK[p.colour] && STOCK[p.colour].ships) || 'soon') + '</p>' : '<p class="ald-item-note">In stock · ships same day weekdays</p>') +
+          '<div class="ald-item-info"><p class="ald-item-name">' + esc(i.name) + '</p>' + (p.split ? (isPreorder(p.colour) ? '<p class="ald-item-note">Pre-order · the whole set ships together ' + esc(p.split) + '</p>' : '<p class="ald-item-note">Front covers ship now · Rear Seat Cover is a pre-order, follows ' + esc(p.split) + '</p>') : pre ? '<p class="ald-item-note">Pre-order · ships ' + esc(p.preorder || (STOCK[p.colour] && STOCK[p.colour].ships) || 'soon') + '</p>' : '<p class="ald-item-note">In stock · ships same day weekdays</p>') +
           '<div class="ald-qty"><button type="button" data-act="dec" aria-label="Decrease quantity">&minus;</button><span>' + i.qty + '</span><button type="button" data-act="inc" aria-label="Increase quantity">+</button><button type="button" class="ald-rm" data-act="rm">Remove</button></div></div>' +
           '<p class="ald-item-price">' + money(i.price * i.qty) + '</p></div>';
       }).join('');
@@ -356,6 +384,7 @@
   /* ───────────── 2c. Quick-add buttons in every block ───────────── */
   function qaLabel(id, named) {
     var p = PRODUCTS[id]; var pre = isPreorder(p.colour);
+    if (isOut(p.colour)) return named ? (/white/.test(id) ? 'Contrast White' : 'Midnight Black') + ' · sold out' : 'Sold out';
     // side-by-side buttons for both colours must say which colour each one adds
     if (named) return (pre ? 'Pre-order ' : '') + (/white/.test(id) ? 'Contrast White' : 'Midnight Black') + ' · $' + p.price;
     return (pre ? 'Pre-order' : 'Add') + ' ' + (/-twin$/.test(id) ? 'Twin Set' : 'single') + ' · $' + p.price;
@@ -670,6 +699,6 @@
     };
     new MutationObserver(markShip).observe(cdRows, { childList: true }); markShip();
   }
-  fetch('/api/stock-level').then(function (r) { return r.ok ? r.json() : {}; }).then(function (lv) { STOCK = lv || {}; relabelQa(); if (window.__alpinePaint) window.__alpinePaint(); setTimeout(injectDelivery, 400); }).catch(function () { setTimeout(injectDelivery, 400); });
+  fetch('/api/stock-level').then(function (r) { return r.ok ? r.json() : {}; }).then(function (lv) { STOCK = lv || {}; try { sessionStorage.setItem('altara-stock', JSON.stringify(STOCK)); } catch (e) {} window.__alpineStockNotices(STOCK); document.dispatchEvent(new CustomEvent('alpine:stock')); relabelQa(); if (window.__alpinePaint) window.__alpinePaint(); setTimeout(injectDelivery, 400); }).catch(function () { setTimeout(injectDelivery, 400); });
   window.addEventListener('storage', function (e) { if (e.key === CART_KEY) { paintBadge(); if (window.__alpinePaint) window.__alpinePaint(); } });
 })();
