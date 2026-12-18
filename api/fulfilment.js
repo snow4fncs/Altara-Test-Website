@@ -291,9 +291,12 @@ async function broadcast(b) {
       seen.add(e); people.push({ to: e, first: greetName(o.customer_name) });
     }
   }
+  // b.after: resume after this address (stable even if orders change between slices); else offset
+  if (b.after) { const after = String(b.after).trim().toLowerCase(); people = people.filter(p => p.to > after); }
   const total = people.length;
   const offset = Math.max(0, Number(b.offset) || 0), limit = Math.min(Math.max(1, Number(b.limit) || 50), 100);
   people = people.slice(offset, offset + limit);
+  const last = people.length ? people[people.length - 1].to : null;
   const wantCode = paragraphs.some(p => /\{code\}|\{link\}/.test(p));
   if (wantCode) {
     const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
@@ -313,7 +316,7 @@ async function broadcast(b) {
   const mask = e => e.slice(0, 2) + '***@' + e.split('@')[1];
   if (b.dry) {
     return { status: 200, json: { success: true, dry: true, total, offset, count: people.length,
-      recipients: people.map(p => ({ first: p.first, email: mask(p.to) })),
+      recipients: people.map(p => ({ first: p.first, email: mask(p.to) })), last,
       sample_text: people[0] ? paragraphs.map(s => fill(s, people[0])).join('\n\n') : '' } };
   }
   if (!process.env.RESEND_API_KEY) return { status: 500, json: { error: 'RESEND_API_KEY not set' } };
@@ -323,18 +326,18 @@ async function broadcast(b) {
     const paras = paragraphs.map(s => fill(s, p));
     return { from, reply_to, to: [p.to], subject, html: broadcastHtml(subject, preheader, paras, cta, unsubscribe), text: paras.join('\n\n') + (cta ? `\n\n${cta.label}: ${cta.href}` : ''), ...(headers ? { headers } : {}) };
   });
-  if (b.copy_to && offset === 0) {
+  if (b.copy_to && offset === 0 && !b.after) {
     const sample = paragraphs.map(s => fill(s, { first: 'there', code: 'FRIENDXXXXXX', link: referralLink('FRIENDXXXXXX') }));
     msgs.push({ from, reply_to, to: [String(b.copy_to)], subject: `[Copy: ${audience}, ${total} people] ${subject}`, html: broadcastHtml(subject, preheader, sample, cta, unsubscribe), text: sample.join('\n\n') });
   }
   const rh = { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' };
-  if (b.idempotency_key) rh['Idempotency-Key'] = `${String(b.idempotency_key).slice(0, 180)}-${offset}`;
+  if (b.idempotency_key) rh['Idempotency-Key'] = `${String(b.idempotency_key).slice(0, 120)}-${offset}-${String(b.after || '').slice(0, 60)}`;
   const r = await fetch('https://api.resend.com/emails/batch', { method: 'POST', headers: rh, body: JSON.stringify(msgs) });
   const t = await r.text();
   if (!r.ok) { console.error('broadcast Resend', r.status, t); return { status: 502, json: { success: false, status: r.status, body: t.slice(0, 400), total, offset } }; }
   let accepted = 0; try { accepted = (JSON.parse(t).data || []).length; } catch { /* accepted, ids unreadable */ }
   console.log(`broadcast ${audience}: offset ${offset}, ${people.length} people, Resend accepted ${accepted}`);
-  return { status: 200, json: { success: true, total, offset, count: people.length, accepted, next_offset: offset + people.length < total ? offset + people.length : null } };
+  return { status: 200, json: { success: true, total, offset, count: people.length, accepted, last, next_offset: offset + people.length < total ? offset + people.length : null } };
 }
 
 export default async function handler(req, res) {
