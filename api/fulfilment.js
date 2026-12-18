@@ -2,6 +2,8 @@ import { createClient } from '@supabase/supabase-js';
 import crypto from 'crypto';
 import { shippedEmailHtml, reviewRequestEmailHtml, repeatOfferEmailHtml, sendEmail, esc } from './_emails.js';
 import { orderRef } from './_ref.js';
+import Stripe from 'stripe';
+import { ensureReferralCode, referralLink } from './_offers.js';
 
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY);
 
@@ -220,6 +222,121 @@ async function preorderNotice(b) {
   return { status: failures.length ? 502 : 200, json: { success: !failures.length, customers: list.length, accepted: ids.length, failures } };
 }
 
+// ── broadcast: one approved email to a named group, sent in slices ──────────
+// audience 'past_buyers': every address with a paid order, minus anyone who owns or awaits a Rear Seat Cover,
+// anyone with a refunded/disputed order, anyone still waiting on a parcel, and b.exclude. Sorted by address so
+// offset/limit slices are stable between calls. {first} {code} {link} fill per person (code = their referral code).
+// audience 'rear_preorders': paid, unshipped orders with a Rear Seat Cover not yet sent, ordered before b.before.
+const isRearName = n => /rear|front\s*&\s*back/i.test(String(n || ''));
+function broadcastHtml(subject, preheader, paras, cta, unsubscribe) {
+  const body = paras.map(t => `<p style="margin:0 0 16px;">${esc(t)}</p>`).join('\n');
+  const button = cta ? `<p style="margin:8px 0 18px;"><a href="${esc(cta.href)}" style="display:inline-block;background:#151719;color:#FFFFFF;text-decoration:none;padding:13px 28px;font-size:13px;letter-spacing:0.08em;">${esc(cta.label)}</a></p>` : '';
+  const unsub = unsubscribe ? ' &middot; Prefer not to get emails like this? Reply with "unsubscribe" and we will take you off the list.' : '';
+  return `<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>${esc(subject)}</title></head>
+<body style="margin:0;padding:0;background:#F4F1EA;">
+${preheader ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;">${esc(preheader)}</div>` : ''}
+<table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#F4F1EA;padding:40px 16px;">
+<tr><td align="center">
+<table width="540" cellpadding="0" cellspacing="0" role="presentation" style="max-width:540px;width:100%;background:#FFFFFF;border:1px solid #E6E1D6;">
+<tr><td style="padding:36px 40px 4px;font-family:Georgia,'Times New Roman',serif;font-size:13px;letter-spacing:0.32em;text-transform:uppercase;color:#151719;">Altara</td></tr>
+<tr><td style="padding:20px 40px 12px;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.65;color:#151719;">
+${body}
+${button}
+</td></tr>
+<tr><td style="padding:20px 40px 30px;border-top:1px solid #EFEBE3;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:11px;line-height:1.6;color:#5E6873;">Altara &middot; <a href="https://www.altaradesign.com" style="color:#5E6873;">altaradesign.com</a> &middot; Questions? Reply to this email or write to hello@altaradesign.com${unsub}</td></tr>
+</table>
+</td></tr>
+</table>
+</body></html>`;
+}
+async function broadcast(b) {
+  const subject = String(b.subject || '').trim();
+  const paragraphs = Array.isArray(b.paragraphs) ? b.paragraphs.map(p => String(p || '').trim()).filter(Boolean) : [];
+  if (!subject || subject.length > 150 || !paragraphs.length || paragraphs.length > 12 || paragraphs.some(p => p.length > 1500)) {
+    return { status: 400, json: { error: 'subject and 1-12 paragraphs are required' } };
+  }
+  const audience = String(b.audience || '');
+  if (!['past_buyers', 'rear_preorders'].includes(audience)) return { status: 400, json: { error: 'audience must be past_buyers or rear_preorders' } };
+  let rows = [];
+  for (let off = 0; off < 20000; off += 1000) {
+    const { data, error } = await supabase.from('orders').select('id, created_at, customer_email, customer_name, items, status, shipped_at')
+      .order('created_at', { ascending: true }).range(off, off + 999);
+    if (error) { console.error('broadcast query error:', error); return { status: 500, json: { error: 'Could not load orders' } }; }
+    rows = rows.concat(data || []);
+    if (!data || data.length < 1000) break;
+  }
+  const exclude = new Set((Array.isArray(b.exclude) ? b.exclude : []).map(e => String(e).trim().toLowerCase()));
+  const valid = e => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e);
+  let people = [];
+  if (audience === 'past_buyers') {
+    const by = new Map();
+    for (const o of rows) { const e = String(o.customer_email || '').trim().toLowerCase(); if (!valid(e)) continue; if (!by.has(e)) by.set(e, []); by.get(e).push(o); }
+    for (const [e, os] of by) {
+      if (exclude.has(e)) continue;
+      if (os.some(o => o.status !== 'paid')) continue;
+      if (os.some(o => !o.shipped_at)) continue;
+      if (os.some(o => (o.items || []).some(i => isRearName(i.name)))) continue;
+      const last = os[os.length - 1];
+      people.push({ to: e, first: greetName(last.customer_name) });
+    }
+    people.sort((x, y) => x.to < y.to ? -1 : 1);
+  } else {
+    const before = b.before ? new Date(b.before) : new Date();
+    const seen = new Set();
+    for (const o of rows) {
+      const e = String(o.customer_email || '').trim().toLowerCase();
+      if (o.status !== 'paid' || o.shipped_at || !valid(e) || exclude.has(e) || seen.has(e)) continue;
+      if (new Date(o.created_at) >= before) continue;
+      if (!(o.items || []).some(i => isRearName(i.name) && i.preorder && !i.sent_at)) continue;
+      seen.add(e); people.push({ to: e, first: greetName(o.customer_name) });
+    }
+  }
+  const total = people.length;
+  const offset = Math.max(0, Number(b.offset) || 0), limit = Math.min(Math.max(1, Number(b.limit) || 50), 100);
+  people = people.slice(offset, offset + limit);
+  const wantCode = paragraphs.some(p => /\{code\}|\{link\}/.test(p));
+  if (wantCode) {
+    const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+    for (let i = 0; i < people.length; i += 10) {
+      await Promise.all(people.slice(i, i + 10).map(async p => {
+        p.code = b.dry ? 'FRIEND??????' : await ensureReferralCode(stripe, p.to);
+        p.link = p.code ? referralLink(p.code) : '';
+      }));
+    }
+    const missing = people.filter(p => !p.code).length;
+    if (missing) return { status: 502, json: { error: `${missing} referral codes could not be made; nothing sent` } };
+  }
+  const fill = (s, p) => s.replace(/\{first\}/g, p.first).replace(/\{code\}/g, p.code || '').replace(/\{link\}/g, p.link || '');
+  const cta = b.cta && b.cta.href && b.cta.label ? { href: String(b.cta.href), label: String(b.cta.label) } : null;
+  const unsubscribe = audience === 'past_buyers';
+  const preheader = String(b.preheader || '').trim();
+  const mask = e => e.slice(0, 2) + '***@' + e.split('@')[1];
+  if (b.dry) {
+    return { status: 200, json: { success: true, dry: true, total, offset, count: people.length,
+      recipients: people.map(p => ({ first: p.first, email: mask(p.to) })),
+      sample_text: people[0] ? paragraphs.map(s => fill(s, people[0])).join('\n\n') : '' } };
+  }
+  if (!process.env.RESEND_API_KEY) return { status: 500, json: { error: 'RESEND_API_KEY not set' } };
+  const from = 'Altara <hello@altaradesign.com>', reply_to = 'hello@altaradesign.com';
+  const headers = unsubscribe ? { 'List-Unsubscribe': '<mailto:hello@altaradesign.com?subject=unsubscribe>' } : undefined;
+  const msgs = people.map(p => {
+    const paras = paragraphs.map(s => fill(s, p));
+    return { from, reply_to, to: [p.to], subject, html: broadcastHtml(subject, preheader, paras, cta, unsubscribe), text: paras.join('\n\n') + (cta ? `\n\n${cta.label}: ${cta.href}` : ''), ...(headers ? { headers } : {}) };
+  });
+  if (b.copy_to && offset === 0) {
+    const sample = paragraphs.map(s => fill(s, { first: 'there', code: 'FRIENDXXXXXX', link: referralLink('FRIENDXXXXXX') }));
+    msgs.push({ from, reply_to, to: [String(b.copy_to)], subject: `[Copy: ${audience}, ${total} people] ${subject}`, html: broadcastHtml(subject, preheader, sample, cta, unsubscribe), text: sample.join('\n\n') });
+  }
+  const rh = { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' };
+  if (b.idempotency_key) rh['Idempotency-Key'] = `${String(b.idempotency_key).slice(0, 180)}-${offset}`;
+  const r = await fetch('https://api.resend.com/emails/batch', { method: 'POST', headers: rh, body: JSON.stringify(msgs) });
+  const t = await r.text();
+  if (!r.ok) { console.error('broadcast Resend', r.status, t); return { status: 502, json: { success: false, status: r.status, body: t.slice(0, 400), total, offset } }; }
+  let accepted = 0; try { accepted = (JSON.parse(t).data || []).length; } catch { /* accepted, ids unreadable */ }
+  console.log(`broadcast ${audience}: offset ${offset}, ${people.length} people, Resend accepted ${accepted}`);
+  return { status: 200, json: { success: true, total, offset, count: people.length, accepted, next_offset: offset + people.length < total ? offset + people.length : null } };
+}
+
 export default async function handler(req, res) {
   if (!isAdmin(req)) return res.status(401).json({ error: 'Admin token required' });
 
@@ -329,6 +446,12 @@ export default async function handler(req, res) {
   // -- one approved update to every paid, unshipped pre-order (see preorderNotice) --
   if (action === 'preorder_notice') {
     const r = await preorderNotice(req.body || {});
+    return res.status(r.status).json(r.json);
+  }
+
+  // -- one approved email to a named group (see broadcast) --
+  if (action === 'broadcast') {
+    const r = await broadcast(req.body || {});
     return res.status(r.status).json(r.json);
   }
 
