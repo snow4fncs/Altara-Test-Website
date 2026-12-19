@@ -20,6 +20,15 @@ jobs:
         with:
           node-version: 20
 
+      # Real price drops on good brands from OzBargain's RSS (plain fetch, no browser).
+      # Runs first and on its own, so a marketplace scrape failure never blocks deal alerts.
+      - name: Scan deals
+        continue-on-error: true
+        env:
+          WATCHER_SECRET: ${{ secrets.WATCHER_SECRET }}
+          WATCHER_ENDPOINT: https://www.altaradesign.com/api/watcher
+        run: node watcher/deals.mjs
+
       - name: Install puppeteer-core
         run: npm install --no-save puppeteer-core
 
