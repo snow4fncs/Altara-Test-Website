@@ -1,4 +1,5 @@
 import Stripe from 'stripe';
+import { boxingOn, boxingSaving, BOXING_NO_CODES } from './_boxing.js';
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
@@ -15,6 +16,18 @@ export default async function handler(req, res) {
   // minimum-order restriction are refused here with the shortfall spelled
   // out, rather than "applying" in the cart and failing inside Stripe.
   const subtotal = Number(req.query.subtotal);
+
+  // Boxing Day sale (api/_boxing.js): a code never stacks with the sale price. The cart sends its lines as
+  // items=id:qty,id:qty; a code is refused when any of them carries a Boxing Day price (a pair of front covers or
+  // the Front & Back Set). Without the lines (an older page, a friend's link) every code waits until the sale ends.
+  // api/create-checkout.js enforces the same rule again at payment.
+  if (boxingOn()) {
+    const raw = typeof req.query.items === 'string' ? req.query.items : null;
+    const items = raw === null ? null : raw.split(',').slice(0, 20).map(s => { const [id, q] = s.split(':'); return { id: String(id || '').slice(0, 40), qty: Math.min(99, Math.max(1, parseInt(q, 10) || 1)) }; }).filter(i => i.id);
+    if (!items || boxingSaving(items) > 0 || items.some(i => /^frontback-/.test(i.id))) {
+      return res.status(400).json({ error: BOXING_NO_CODES, boxing: true });
+    }
+  }
 
   try {
     const found = await stripe.promotionCodes.list({ code, active: true, limit: 1, expand: ['data.coupon'] });

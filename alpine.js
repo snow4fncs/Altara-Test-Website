@@ -12,6 +12,25 @@
   // first knows at once whether Midnight Black is in stock, on pre-order or sold out, with no flash of the wrong line.
   function cachedStock() { try { return JSON.parse(sessionStorage.getItem('altara-stock') || '{}') || {}; } catch (e) { return {}; } }
   function stockOf(lv, colour) { return (lv && lv[colour]) || {}; }
+  // Boxing Day sale (owner approved 26 Dec 2026): live until midnight at the end of Sun 4 Jan 2027 (Sydney), then off
+  // by itself. Same window and figures as api/_boxing.js, which is what checkout charges: every pair of front covers
+  // $10 less ($79), four covers $149, the Front & Back Set $159. Singles, the Rear Seat Cover and the $80 add-on are
+  // unchanged, and codes do not stack with the sale price. Read through boxingOn() at the moment of use.
+  var BOXING_END = Date.parse('2027-01-05T00:00:00+11:00');
+  function boxingOn() { return Date.now() < BOXING_END; }
+  // The Boxing Day line: only Midnight Black is for sale (white is sold out), so the line says what black really
+  // does: on pre-order it names the ship date from the stock feed; sold out, there is no line.
+  function boxingLine(lv) {
+    var b = stockOf(lv, 'midnight-black');
+    if (b.status === 'out') return null;
+    var pre = b.status === 'preorder' ? ' \u00b7 pre-order, ships ' + (b.ships || 'mid-January') : '';
+    return { t: 'Boxing Day sale: 2 covers $79 (was $89)' + pre + ' \u00b7 ends 4 Jan', s: 'Boxing Day sale: 2 covers $79', h: 'product-midnight-black.html', k: 'boxing' };
+  }
+  function boxingFoot(lv) {
+    var b = stockOf(lv, 'midnight-black');
+    if (b.status === 'out') return '';
+    return (b.status === 'preorder' ? 'Pre-order: ships ' + (b.ships || 'mid-January') : 'Delivered free') + ' \u00b7 Sale ends Sun 4 Jan';
+  }
   // Christmas delivery can only be promised for what ships now. While Midnight Black (the main product) is a
   // pre-order or sold out, the "order by 15 Dec" lines are replaced by the true ship date.
   function christmasLine(lv) {
@@ -30,6 +49,9 @@
   // Applied again when the live signal arrives, in case it differs from what this visit last saw.
   window.__alpineStockNotices = function (lv) {
     var m = christmasLine(lv), a = $('.announce-bar .ab-msg[data-k="xmas"]'), f = $('.bf .bf-foot');
+    var bxa = $('.announce-bar .ab-msg[data-k="boxing"]');
+    if (bxa) { var bl = boxingLine(lv); if (bl) bxa.textContent = window.matchMedia('(max-width: 768px)').matches ? bl.s : bl.t; else { bxa.textContent = 'Free tracked shipping on orders over $80'; bxa.setAttribute('href', 'shipping.html'); } }
+    if (f && $('.bf.bf-boxing')) { var bft = boxingFoot(lv); if (bft) f.textContent = bft; else $('.bf.bf-boxing').remove(); f = null; }
     if (a) { var narrowNow = window.matchMedia('(max-width: 768px)').matches;
       if (m) { a.textContent = narrowNow ? m.s : m.t; a.setAttribute('href', m.h); }
       else { a.textContent = narrowNow ? 'Christmas sale: order by 15 Dec' : 'Christmas sale: order by 15 Dec \u00b7 2 covers $89 \u00b7 delivered free'; a.setAttribute('href', 'collection.html'); } }
@@ -55,6 +77,8 @@
     // Black Friday weekend (26-30 Nov 2026): the ads say "2 covers $89, save $49", so the first thing on the
     // site says it too. Everyday bundle prices, no markdown. Drops out by itself at midnight on 30 Nov (Sydney).
     if (Date.now() < Date.parse('2026-12-01T00:00:00+11:00')) msgs.unshift({ t: 'Black Friday: 2 covers $89 (save $49) \u00b7 4 covers $159 (save $117) \u00b7 delivered free', s: 'Black Friday: 2 covers $89, save $49', h: 'collection.html' });
+    // Boxing Day sale (to 4 Jan 2027): first in the bar, gone by itself at midnight on 4 Jan (Sydney).
+    if (boxingOn()) { var bx = boxingLine(cachedStock()); if (bx) msgs.unshift(bx); }
     var narrow = window.matchMedia('(max-width: 768px)');
     var label = function (m) { return narrow.matches ? m.s : m.t; };
     var chev = function (d) { return '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="' + (d < 0 ? '15 18 9 12 15 6' : '9 18 15 12 9 6') + '"/></svg>'; };
@@ -145,6 +169,33 @@
     put($('#pi-price-display'), 'bf-pdp');
   })();
 
+  /* ───────────── 1b-3. Boxing Day offer panel (to 4 Jan 2027) ─────────────
+     The Christmas panel's twin, in two places only: the collection header and the Midnight Black product page.
+     Not on the Rear Seat Cover page and not on Contrast White (sold out). The foot says the true ship date from the
+     stock feed and when the sale ends. It removes itself at midnight on 4 Jan (Sydney), with the announcement line. */
+  (function () {
+    if (!boxingOn()) return;
+    var onBlack = /product-midnight-black/.test(location.pathname) || document.body.getAttribute('data-product') === 'midnight-black';
+    var onColl = !!$('.collection-header .collection-desc');
+    if (!onBlack && !onColl) return;
+    var foot = boxingFoot(cachedStock()); if (!foot) return;
+    var html = '<p class="bf-h">Boxing Day sale</p>' +
+      '<ul class="bf-rows">' +
+        '<li class="bf-row"><span>2 covers</span><b>$79</b><i>was $89</i></li>' +
+        '<li class="bf-row"><span>4 covers</span><b>$149</b><i>was $159</i></li>' +
+      '</ul>' +
+      '<p class="bf-foot">' + esc(foot) + '</p>';
+    function put(anchor, extra) {
+      if (!anchor || $('.bf')) return;
+      var el = document.createElement('aside');
+      el.className = 'bf bf-boxing ' + extra; el.setAttribute('aria-label', 'Boxing Day sale');
+      el.innerHTML = html;
+      anchor.insertAdjacentElement('afterend', el);
+    }
+    put($('.collection-header .collection-desc'), 'bf-coll');
+    if (onBlack) put($('#pi-price-display'), 'bf-pdp');
+  })();
+
   /* ───────────── 1c. Rear Seat Cover in the main menus (pre-order from 29 Nov 2026) ───────────── */
   (function () {
     if (/product-rear-seat-cover/.test(location.pathname)) return;
@@ -176,6 +227,12 @@
     'midnight-black': { name: 'Midnight Black', price: 69, image: 'Product Photos/opt/img7-320.jpg', colour: 'midnight-black' },
     'contrast-white': { name: 'Contrast White', price: 69, image: 'Product Photos/opt/img1-320.jpg', colour: 'contrast-white' }
   };
+  // Boxing Day: the Front & Back Set is $159 (worth $188 against today's separate $79 + $109). Twin Sets keep their
+  // $89 line price and the $10 comes off as the Boxing Day saving in bundle(), exactly as the Stripe coupon does.
+  if (boxingOn()) ['frontback-midnight-black', 'frontback-contrast-white'].forEach(function (id) { PRODUCTS[id].price = 159; PRODUCTS[id].worth = 188; });
+  // What a shopper is told a product costs today (button labels, offers): a Twin Set reads $79 during the sale.
+  function shownPrice(id) { var p = PRODUCTS[id]; return p ? (boxingOn() && /-twin$/.test(id) ? p.price - 10 : p.price) : 0; }
+  window.alpineBoxingOn = boxingOn;
   var STOCK = {};                                           // filled from /api/stock-level
   // A discount code saved by the cart page, a product page drawer or a friend's link (section 2c). Same key and
   // shape everywhere: the answer /api/validate-code gave. Checkout re-checks it, so this is display only.
@@ -192,8 +249,14 @@
     var singles = c.items.filter(function (i) { return /^(midnight-black|contrast-white)$/.test(i.id); }).reduce(function (n, i) { return n + i.qty; }, 0);
     var twins = c.items.filter(function (i) { return /-twin$/.test(i.id); }).reduce(function (n, i) { return n + i.qty; }, 0);
     var pairs = Math.floor(singles / 2), fullcars = Math.floor((pairs + twins) / 2);
-    return { singles: singles, twins: twins, pairs: pairs, fullcars: fullcars, discount: pairs * PAIR_SAVE + fullcars * TWINPAIR_SAVE };
+    // Boxing Day (api/_boxing.js): $10 per pair, but a Full Car takes $10 in all, not $20.
+    var boxing = boxingOn() ? (pairs + twins - fullcars) * 10 : 0;
+    return { singles: singles, twins: twins, pairs: pairs, fullcars: fullcars, boxing: boxing, discount: pairs * PAIR_SAVE + fullcars * TWINPAIR_SAVE + boxing };
   }
+  // Codes do not stack with a Boxing Day price (a pair's saving or the Front & Back Set); checkout drops them too.
+  var NO_CODES = 'Codes can\u2019t be combined with the Boxing Day price.';
+  function codesBlocked(c) { return boxingOn() && (bundle(c).boxing > 0 || c.items.some(function (i) { return /^frontback-/.test(i.id); })); }
+  window.alpineCodesBlocked = codesBlocked;
   function money(n) { return '$' + (Math.round(n * 100) / 100).toFixed(2).replace(/\.00$/, ''); }
   function paintBadge() {
     var b = $('#nav-cart-badge'); if (!b) return;
@@ -208,7 +271,7 @@
     var c = readCart(), ex = c.items.filter(function (i) { return i.id === id; })[0];
     if (ex) ex.qty += (qty || 1); else c.items.push({ id: id, name: p.name, price: p.price, image: p.image, qty: qty || 1 });
     saveCart(c);
-    if (typeof fbq === 'function') fbq('track', 'AddToCart', { content_ids: [id], content_name: p.name, value: p.price * (qty || 1), currency: 'AUD' });
+    if (typeof fbq === 'function') fbq('track', 'AddToCart', { content_ids: [id], content_name: p.name, value: shownPrice(id) * (qty || 1), currency: 'AUD' });
     if (window.openAlpineCart) window.openAlpineCart(); else if (window.openCartDrawer) window.openCartDrawer();
     document.dispatchEvent(new CustomEvent('alpine:add', { detail: { id: id, source: source || '' } }));
   };
@@ -239,7 +302,7 @@
     after.items.push({ id: setId, name: set.name, price: set.price, image: set.image, qty: 1 });
     var delta = Math.round(payable(after) - payable(c));
     var kind = twin && rear ? 'merge' : twin ? 'rear' : 'fronts';
-    var alone = kind === 'rear' ? PRODUCTS['rear-seat-cover'].price : kind === 'fronts' ? PRODUCTS[colour + '-twin'].price : 0;
+    var alone = kind === 'rear' ? PRODUCTS['rear-seat-cover'].price : kind === 'fronts' ? shownPrice(colour + '-twin') : 0;
     var save = alone - delta;
     if (save <= 0) return null;                                                                   // nothing to offer
     var end = set.split || 'mid-January', when = function (d) { return (/^end of/i.test(d) ? 'at the ' : /^(mid|early|late)/i.test(d) ? 'in ' : '') + d; };
@@ -334,18 +397,21 @@
       var covers = c.items.reduce(function (s, i) { return s + (isSet(i) || (PRODUCTS[i.id] && PRODUCTS[i.id].preorder) ? 0 : i.qty * (/-twin$/.test(i.id) ? 2 : 1)); }, 0);
       var others = c.items.reduce(function (s, i) { return s + (isSet(i) || (PRODUCTS[i.id] && PRODUCTS[i.id].preorder) ? i.price * i.qty : 0); }, 0);
       var setSaving = c.items.reduce(function (s, i) { return s + (isSet(i) ? (PRODUCTS[i.id].worth - PRODUCTS[i.id].price) * i.qty : 0); }, 0);
-      var saving = Math.max(0, covers * single - (total - others)) + setSaving;
+      var beforeBx = total + b.boxing;                       // the Boxing Day saving gets its own row below
+      var saving = Math.max(0, covers * single - (beforeBx - others)) + setSaving;
       var rows = '<div class="ald-row"><span>Subtotal</span><span>' + money(sub) + '</span></div>';
-      if (saving) rows += '<div class="ald-row ald-row-save"><span>You save' + (setSaving && !(covers * single - (total - others) > 0) ? ' · Front & Back Set' : b.fullcars || covers >= 4 ? ' · Full Car pricing' : ' · Twin Set pricing') + '</span><span>' + money(saving) + '</span></div>';
+      if (saving) rows += '<div class="ald-row ald-row-save"><span>You save' + (setSaving && !(covers * single - (beforeBx - others) > 0) ? ' · Front & Back Set' : b.fullcars || covers >= 4 ? ' · Full Car pricing' : ' · Twin Set pricing') + '</span><span>' + money(saving) + '</span></div>';
+      if (b.boxing) rows += '<div class="ald-row ald-row-save"><span>Boxing Day saving</span><span>-' + money(b.boxing) + '</span></div>';
       // A saved code comes off here as it will at checkout. Free shipping is judged before the code, as checkout does.
-      var promo = readPromo(), off = promoOff(promo, total), pay = total - off + (total >= 80 ? 0 : 9.95);
+      var promo = readPromo(), blocked = codesBlocked(c), off = blocked ? 0 : promoOff(promo, total), pay = total - off + (beforeBx >= 80 ? 0 : 9.95);
       if (off) rows += '<div class="ald-row ald-row-save"><span>Code ' + esc(promo.code) + '</span><span>-' + money(off) + '</span></div>';
-      rows += '<div class="ald-row' + (total >= 80 ? ' ald-row-ship' : '') + '"><span>Shipping</span><span>' + (total >= 80 ? 'Free · Australia Post tracked' : '$9.95 · Australia Post tracked') + '</span></div>';
+      else if (promo && blocked) rows += '<div class="ald-row"><span>' + esc(NO_CODES) + '</span><span></span></div>';
+      rows += '<div class="ald-row' + (beforeBx >= 80 ? ' ald-row-ship' : '') + '"><span>Shipping</span><span>' + (beforeBx >= 80 ? 'Free · Australia Post tracked' : '$9.95 · Australia Post tracked') + '</span></div>';
       rows += '<div class="ald-row ald-row-total"><span>Total</span><span>' + money(pay) + ' <small>AUD</small></span></div>';
       $('#ald-rows').innerHTML = rows;
       var ship = $('#ald-ship');
-      if (total >= 80) ship.innerHTML = '';
-      else ship.innerHTML = 'Add <strong>' + money(80 - total) + '</strong> more for free tracked shipping.';
+      if (beforeBx >= 80) ship.innerHTML = '';
+      else ship.innerHTML = 'Add <strong>' + money(80 - beforeBx) + '</strong> more for free tracked shipping.';
       $('#ald-checkout').disabled = false; $('#ald-checkout-label').textContent = 'Checkout · ' + money(pay);
     }
     window.__alpinePaint = paint;
@@ -372,7 +438,7 @@
       var btn = $('#ald-checkout'), label = $('#ald-checkout-label'), was = label.textContent; btn.disabled = true; label.textContent = 'Taking you to secure payment…';
       var readCookie = function (name) { var m = document.cookie.match('(^|;)\\s*' + name + '\\s*=\\s*([^;]+)'); return m ? decodeURIComponent(m[2]) : ''; };
       if (typeof fbq === 'function') fbq('track', 'InitiateCheckout', { content_ids: c.items.map(function (i) { return i.id; }), num_items: count(c), value: subtotal(c) - bundle(c).discount, currency: 'AUD' });
-      fetch('/api/create-checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: c.items.map(function (i) { return { id: i.id, qty: i.qty }; }), fbp: readCookie('_fbp'), fbc: readCookie('_fbc'), promo_code: (function () { var p = readPromo(); return p && promoOff(p, subtotal(c) - bundle(c).discount) > 0 ? p.code : undefined; })() }) })
+      fetch('/api/create-checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: c.items.map(function (i) { return { id: i.id, qty: i.qty }; }), fbp: readCookie('_fbp'), fbc: readCookie('_fbc'), promo_code: (function () { var p = readPromo(); return p && !codesBlocked(c) && promoOff(p, subtotal(c) - bundle(c).discount) > 0 ? p.code : undefined; })() }) })
         .then(function (r) { return r.ok ? r.json() : Promise.reject(new Error('http ' + r.status)); })
         .then(function (d) { if (d && d.url) window.location.href = d.url; else throw new Error(d && d.error || 'no url'); })
         .catch(function () { window.location.href = 'cart.html'; })   // the full cart page has the same checkout and its own error handling
@@ -386,8 +452,8 @@
     var p = PRODUCTS[id]; var pre = isPreorder(p.colour);
     if (isOut(p.colour)) return named ? (/white/.test(id) ? 'Contrast White' : 'Midnight Black') + ' · sold out' : 'Sold out';
     // side-by-side buttons for both colours must say which colour each one adds
-    if (named) return (pre ? 'Pre-order ' : '') + (/white/.test(id) ? 'Contrast White' : 'Midnight Black') + ' · $' + p.price;
-    return (pre ? 'Pre-order' : 'Add') + ' ' + (/-twin$/.test(id) ? 'Twin Set' : 'single') + ' · $' + p.price;
+    if (named) return (pre ? 'Pre-order ' : '') + (/white/.test(id) ? 'Contrast White' : 'Midnight Black') + ' · $' + shownPrice(id);
+    return (pre ? 'Pre-order' : 'Add') + ' ' + (/-twin$/.test(id) ? 'Twin Set' : 'single') + ' · $' + shownPrice(id);
   }
   function qaButton(id, cls) {
     var b = document.createElement('button'); b.type = 'button'; b.className = 'qa-btn ' + (cls || ''); b.setAttribute('data-add', id); var named = /qa-primary|qa-ghost/.test(cls || ''); if (named) b.setAttribute('data-named', '1'); b.textContent = qaLabel(id, named);
@@ -409,7 +475,7 @@
     });
     // homepage showcase, features and craft blocks
     var sc = $('.showcase-copy'); if (sc && !$('.qa-inline', sc)) { var w = document.createElement('div'); w.className = 'qa-inline'; w.appendChild(qaButton('midnight-black-twin', 'qa-primary')); w.appendChild(qaButton('contrast-white-twin', 'qa-ghost')); sc.appendChild(w); }
-    var fs = $('.features-sec'); if (fs && !$('.qa-strip', fs)) { var s = document.createElement('div'); s.className = 'qa-strip'; s.innerHTML = '<p><strong>Two covers, $89, delivered free.</strong> 60-day fit guarantee.</p>'; var btns = document.createElement('div'); btns.className = 'qa-strip-btns'; btns.appendChild(qaButton('midnight-black-twin', 'qa-primary')); btns.appendChild(qaButton('contrast-white-twin', 'qa-ghost')); s.appendChild(btns); fs.appendChild(s); }
+    var fs = $('.features-sec'); if (fs && !$('.qa-strip', fs)) { var s = document.createElement('div'); s.className = 'qa-strip'; s.innerHTML = boxingOn() ? '<p><strong>Boxing Day sale: two covers $79 (was $89), delivered free.</strong> 60-day fit guarantee. Ends Sun 4 Jan.</p>' : '<p><strong>Two covers, $89, delivered free.</strong> 60-day fit guarantee.</p>'; var btns = document.createElement('div'); btns.className = 'qa-strip-btns'; btns.appendChild(qaButton('midnight-black-twin', 'qa-primary')); btns.appendChild(qaButton('contrast-white-twin', 'qa-ghost')); s.appendChild(btns); fs.appendChild(s); }
     var cc = $('.craft-copy'); if (cc && !$('.qa-inline', cc)) { var w2 = document.createElement('div'); w2.className = 'qa-inline'; w2.appendChild(qaButton('midnight-black-twin', 'qa-primary')); cc.appendChild(w2); }
   }
 
@@ -417,7 +483,7 @@
   function injectStickyBar() {
     if (!document.body.classList.contains('page-index')) return;
     var bar = document.createElement('div'); bar.className = 'home-satc'; bar.id = 'home-satc'; bar.setAttribute('aria-hidden', 'true');
-    bar.innerHTML = '<div class="home-satc-info"><span class="home-satc-k">Midnight Black · Twin Set</span><span class="home-satc-p">$89 <small>delivered free</small></span></div>';
+    bar.innerHTML = '<div class="home-satc-info"><span class="home-satc-k">Midnight Black · Twin Set</span><span class="home-satc-p">' + (boxingOn() ? '<s>$89</s> $79' : '$89') + ' <small>delivered free</small></span></div>';
     bar.appendChild(qaButton('midnight-black-twin', 'home-satc-btn'));
     document.body.appendChild(bar);
     var hero = $('.hero'), on = false;
@@ -686,6 +752,11 @@
   paintBadge();
   injectOrigin();
   injectQuickAdd(); injectStickyBar(); injectFaqSearch();
+  // Boxing Day: the home page's own price lines say the sale price while it lasts (the static HTML keeps $89/$169).
+  if (boxingOn()) {
+    var ctaP = $('.cta-strip p'); if (ctaP && /\$89/.test(ctaP.textContent)) ctaP.textContent = 'Boxing Day sale: two covers $79 (was $89), delivered free. A 60-day fit guarantee on every Twin Set.';
+    var rbSet = $('a.rb-set'); if (rbSet && /\$169/.test(rbSet.textContent)) rbSet.innerHTML = 'Or the whole car: Front &amp; Back Set, $159 <span>(Boxing Day price)</span>';
+  }
   // product page pack cards: the saving and the free tracked shipping line carry the gold
   $$('.pack-opt-list li').forEach(function (li) { if (/^\s*Save \$|free Australia Post/i.test(li.textContent)) li.classList.add('is-save'); });
   // product-page drawer (live markup): its free-shipping row goes gold and names the carrier like the other carts

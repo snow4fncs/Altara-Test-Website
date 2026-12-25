@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import { summarise, preorderFor, PREORDER } from './stock.js';
 import { REAR_ADDON, rearAddonCheck } from './_offers.js';
 import { orderRef } from './_ref.js';
+import { boxingOn, boxingSaving, BOXING_FRONTBACK_PRICE } from './_boxing.js';
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY);
@@ -58,6 +59,8 @@ export const FRONTBACK = {
   'frontback-contrast-white': { name: 'Front & Back Set · Contrast White', colour: 'Contrast White' },
 };
 export const FRONTBACK_PRICE = 169;
+// $159 during the Boxing Day sale (api/_boxing.js), back to $169 by itself when it ends.
+export const frontbackPrice = (now = Date.now()) => (boxingOn(now) ? BOXING_FRONTBACK_PRICE : FRONTBACK_PRICE);
 const isFrontBack = id => Object.prototype.hasOwnProperty.call(FRONTBACK, String(id));
 
 const PRICES = {
@@ -90,7 +93,13 @@ const BUNDLE_PAIR_SAVING = 49;
 // 2 x $89 = $178 becomes $159. Mixed colours qualify the same way.
 const TWIN_PAIR_SAVING = 19;
 
-export function bundleDiscount(items) {
+// The Boxing Day saving (api/_boxing.js) is part of this figure while the sale is on: $10 per pair, $10 per Full
+// Car rather than $20. It goes into the same one coupon, named so the Stripe page says what it is.
+export function bundleDiscount(items, now = Date.now()) {
+  return twinBundleDiscount(items) + boxingSaving(items, now);
+}
+
+function twinBundleDiscount(items) {
   const singles = items
     .filter(i => isFrontCover(i.id) && !/-twin$/.test(String(i.id)))
     .reduce((n, i) => n + Math.max(1, Number(i.qty) || 1), 0);
@@ -126,6 +135,15 @@ function bundleCouponId(amountAud) {
   return getOrCreateCoupon(`altara-twin-bundle-${amountAud}`, amountAud * 100, `Twin Set bundle (-$${amountAud})`);
 }
 
+// Boxing Day: the bundle saving (may be 0, for a lone Twin Set) and the Boxing Day saving in one coupon, under
+// its own ids so it never reuses an everyday bundle coupon's name.
+function boxingCouponId(bundleAud, boxingAud) {
+  const total = bundleAud + boxingAud;
+  return bundleAud > 0
+    ? getOrCreateCoupon(`altara-boxing-${bundleAud}-${boxingAud}`, total * 100, `Twin Set bundle + Boxing Day saving (-$${total})`)
+    : getOrCreateCoupon(`altara-boxing-0-${boxingAud}`, total * 100, `Boxing Day saving (-$${total})`);
+}
+
 // Bundle saving and a promotion code, folded into one coupon because Stripe
 // permits a single discount per checkout session.
 function comboCouponId(bundleAud, promoCode, promoCents) {
@@ -155,6 +173,9 @@ export default async function handler(req, res) {
       if (!customer_email) customer_email = addon.email;
     }
     if (!items || !items.length) return res.status(400).json({ error: 'No items' });
+    // One clock reading for the whole request, so every price in this session comes from the same side of the
+    // Boxing Day cut-off.
+    const now = Date.now();
     const stockCheck = await soldOutCheck(items);
     if (stockCheck && stockCheck.error) return res.status(409).json({ error: stockCheck.error });
     const preorder = stockCheck && stockCheck.preorder ? stockCheck.preorder : [];
@@ -177,7 +198,7 @@ export default async function handler(req, res) {
 
     const line_items = items.map(item => {
       if (isFrontBack(item.id)) {
-        return { quantity: item.qty || 1, price_data: { currency: 'aud', unit_amount: FRONTBACK_PRICE * 100, product_data: {
+        return { quantity: item.qty || 1, price_data: { currency: 'aud', unit_amount: frontbackPrice(now) * 100, product_data: {
           name: FRONTBACK[item.id].name,
           description: preorder.some(p => p.sku === SKU_OF[item.id])
             ? `Pre-order: the ${FRONTBACK[item.id].colour} Twin Set and the Rear Seat Cover ship together ${preorder[0].ships}.`
@@ -202,8 +223,12 @@ export default async function handler(req, res) {
       return { price: priceId, quantity: item.qty || 1 };
     });
 
-    const discount = bundleDiscount(items);
-    const grossTotal = addon ? REAR_ADDON.price : items.reduce((sum, item) => sum + (PRICES[item.id] || 0) * (item.qty || 1), 0);
+    // An add-on order is one Rear Seat Cover at the offer price: no bundle, no Boxing Day saving.
+    const boxing = addon ? 0 : boxingSaving(items, now);
+    // Any Boxing Day price in the order (a pair's saving, or the Front & Back Set at $159) shuts codes out.
+    const boxingPrice = !addon && (boxing > 0 || (boxingOn(now) && items.some(i => isFrontBack(i.id))));
+    const discount = addon ? 0 : bundleDiscount(items, now);
+    const grossTotal = addon ? REAR_ADDON.price : items.reduce((sum, item) => sum + (isFrontBack(item.id) ? frontbackPrice(now) : (PRICES[item.id] || 0)) * (item.qty || 1), 0);
     // Free shipping is judged on what the customer actually pays.
     const orderTotal = grossTotal - discount;
     const freeShipping = {
@@ -229,7 +254,8 @@ export default async function handler(req, res) {
       },
     };
 
-    const shippingChoice = orderTotal >= FREE_SHIP_THRESHOLD ? freeShipping : standardShipping;
+    // Boxing Day: judged before the sale saving, so a $79 pair keeps the free shipping an $89 pair has.
+    const shippingChoice = orderTotal + boxing >= FREE_SHIP_THRESHOLD ? freeShipping : standardShipping;
     // A pre-order does not arrive 3-7 business days from today. Stripe prints the estimate right under
     // the shipping line, where it reads as a delivery date, so a pre-order says when it ships instead.
     // Split shipping: front covers in stock go now and the Rear Seat Cover follows when it lands, in a
@@ -258,6 +284,7 @@ export default async function handler(req, res) {
       metadata: {
         source: 'altara-web',
         bundle_discount_aud: String(discount),
+        boxing_day_aud: boxing ? String(boxing) : '',
         preorder: preorder.map(p => p.sku).join(','),
         preorder_ships: preorder[0] ? preorder[0].ships : '',
         split: split ? '1' : '',
@@ -283,6 +310,9 @@ export default async function handler(req, res) {
     // customer actually pays after the bundle saving. Invalid, expired, or
     // below the minimum by now -> the code is simply dropped.
     let promoPc = null;
+    // Boxing Day: a code never stacks with the sale saving. The cart already refuses it; a code sent anyway is
+    // dropped here and the customer pays the sale price.
+    if (promo_code && boxingPrice) promo_code = undefined;
     if (promo_code) {
       const found = await stripe.promotionCodes.list({
         code: String(promo_code).slice(0, 50), active: true, limit: 1, expand: ['data.coupon'],
@@ -300,7 +330,9 @@ export default async function handler(req, res) {
     // Stripe allows exactly ONE discount per session, so a bundle order that
     // also carries a valid code gets both merged into a single combined coupon
     // rather than losing one of them.
-    if (discount > 0 && promoPc) {
+    if (boxing > 0) {
+      params.discounts = [{ coupon: await boxingCouponId(discount - boxing, boxing) }];
+    } else if (discount > 0 && promoPc) {
       const promoCents = promoPc.coupon.amount_off
         ? promoPc.coupon.amount_off
         : Math.round(orderTotal * 100 * (promoPc.coupon.percent_off || 0) / 100);
@@ -309,7 +341,7 @@ export default async function handler(req, res) {
       params.discounts = [{ coupon: await bundleCouponId(discount) }];
     } else if (promoPc) {
       params.discounts = [{ promotion_code: promoPc.id }];
-    } else if (!addon) {
+    } else if (!addon && !boxingPrice) {   // a Front & Back Set at the Boxing Day price takes no code on the Stripe page either
       params.allow_promotion_codes = true;
     }
 
@@ -320,7 +352,7 @@ export default async function handler(req, res) {
     // rejects the whole session if both are sent - so it is only offered when
     // no discount is attached.
     params.after_expiration = {
-      recovery: { enabled: true, allow_promotion_codes: !params.discounts && !addon },
+      recovery: { enabled: true, allow_promotion_codes: !params.discounts && !addon && !boxingPrice },
     };
     // Stripe's default is 24 hours, so the "still in your cart" email arrived a day later.
     // Two hours keeps it while the customer still remembers the cart; the recovery link

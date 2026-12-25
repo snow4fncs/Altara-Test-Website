@@ -1036,6 +1036,10 @@
         <span class="summary-label summary-label-save" id="bundle-label">Twin Set bundle</span>
         <span class="summary-value save" id="bundle-value"></span>
       </div>
+      <div class="summary-row" id="boxing-row" style="display:none">
+        <span class="summary-label summary-label-save">Boxing Day saving</span>
+        <span class="summary-value save" id="boxing-value"></span>
+      </div>
       <p class="bundle-nudge" id="bundle-nudge" style="display:none"></p>
       <div class="promo">
         <input type="text" id="promo-input" placeholder="Discount code" autocomplete="off" autocapitalize="characters" aria-label="Discount code">
@@ -1063,7 +1067,7 @@
       <div class="assure">
         <span><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg><span id="cart-guarantee">30-day fit guarantee &middot; full refund if it isn't right</span></span>
         <span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg><span id="cart-dispatch">Same-day dispatch weekdays &middot; Australia Post tracked</span></span>
-        <span><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>Adding a second pair? Any two covers price-match to $89 the pair, automatically</span>
+        <span><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg><span id="pair-match">Adding a second pair? Any two covers price-match to $89 the pair, automatically</span></span>
       </div>
 
       <p class="secure-note">
@@ -1198,7 +1202,14 @@
 
     // Prices a cart was saved with can be out of date (the Rear Seat Cover went from $99 to $109 on 30 Nov 2026):
     // the cart always shows today's price, the same one checkout charges.
+    // Boxing Day sale (owner approved 26 Dec 2026), same window and rule as api/_boxing.js, which is what checkout
+    // charges: $10 off every pair of front covers ($79), $10 in all off a Full Car ($149), the Front & Back Set $159,
+    // and no code on top of a Boxing Day price. Back to the everyday prices by itself at midnight on 4 Jan (Sydney).
+    const BOXING_END = Date.parse('2027-01-05T00:00:00+11:00');
+    function boxingOn() { return Date.now() < BOXING_END; }
+    const NO_CODES = 'Codes can\u2019t be combined with the Boxing Day price.';
     const CURRENT_PRICE = { 'midnight-black': 69, 'contrast-white': 69, 'midnight-black-twin': 89, 'contrast-white-twin': 89, 'rear-seat-cover': 109, 'frontback-midnight-black': 169, 'frontback-contrast-white': 169 };
+    if (boxingOn()) { CURRENT_PRICE['frontback-midnight-black'] = 159; CURRENT_PRICE['frontback-contrast-white'] = 159; }
     function getCart() {
       try {
         const c = JSON.parse(localStorage.getItem(CART_KEY)) || { items: [] };
@@ -1249,14 +1260,20 @@
         .filter(i => /-twin$/.test(i.id))
         .reduce((n, i) => n + i.qty, 0);
       const pairs = Math.floor(singles / 2);
+      const fullcars = Math.floor((pairs + twins) / 2);
+      // Boxing Day: $10 per pair, but a Full Car takes $10 in all, not $20.
+      const boxing = boxingOn() ? (pairs + twins - fullcars) * 10 : 0;
       return {
         singles,
         pairs,
-        fullcars: Math.floor((pairs + twins) / 2),
-        discount: pairs * BUNDLE_PAIR_SAVING + Math.floor((pairs + twins) / 2) * TWIN_PAIR_SAVING,
+        fullcars,
+        boxing,
+        discount: pairs * BUNDLE_PAIR_SAVING + fullcars * TWIN_PAIR_SAVING + boxing,
         oneAwayFromPair: singles % 2 === 1,
       };
     }
+    (function () { var pm = document.getElementById('pair-match'); if (pm && boxingOn()) pm.textContent = 'Adding a second pair? Any two covers price-match to $79 the pair until 4 Jan, automatically'; })();
+    function codesBlocked(cart) { return boxingOn() && (bundleInfo(cart).boxing > 0 || cart.items.some(i => /^frontback-/.test(i.id))); }
 
     // Where each cart line links back to. Built from a fixed map rather than
     // from the stored item, so nothing in localStorage can inject a URL. Twin
@@ -1370,12 +1387,17 @@
       // Codes stack with the bundle (the server folds both into one Stripe
       // coupon). Minimums are judged on what the customer actually pays.
       const promo = getPromo();
-      const promoDisc = promoAmount(promo, subtotal - bundle.discount);
+      const blocked = codesBlocked(cart);
+      const promoDisc = blocked ? 0 : promoAmount(promo, subtotal - bundle.discount);
       const afterDiscount = subtotal - bundle.discount - promoDisc;
 
       const promoRow = document.getElementById('promo-row');
       const promoMsg = document.getElementById('promo-msg');
-      if (promo && promoDisc > 0) {
+      if (promo && blocked) {
+        promoRow.style.display = 'none';
+        promoMsg.className = 'promo-msg err';
+        promoMsg.innerHTML = NO_CODES + ' <a href="#" id="promo-remove">Remove</a>';
+      } else if (promo && promoDisc > 0) {
         document.getElementById('promo-label').textContent = 'Code ' + promo.code;
         document.getElementById('promo-value').textContent = '-' + fmt(promoDisc);
         promoRow.style.display = '';
@@ -1392,7 +1414,7 @@
       }
       var rm = document.getElementById('promo-remove');
       if (rm) rm.addEventListener('click', function (e) { e.preventDefault(); setPromo(null); var pin = document.getElementById('promo-input'); if (pin) pin.value = ''; renderCart(); });
-      const shipBase = subtotal - bundle.discount;         // free shipping is judged before any code, exactly as checkout does
+      const shipBase = subtotal - bundle.discount + bundle.boxing;         // free shipping is judged before any code and before the Boxing Day saving, exactly as checkout does
       const shipping = shipBase >= FREE_SHIP ? 0 : SHIP_RATE;
 
       // Progress to free shipping - same bar as the drawer, same maths.
@@ -1411,8 +1433,10 @@
       const discountRow = document.getElementById('bundle-row');
       const discountVal = document.getElementById('bundle-value');
       const bundleNudge = document.getElementById('bundle-nudge');
-      if (bundle.discount > 0) {
-        discountVal.textContent = '-' + fmt(bundle.discount);
+      const bxRow = document.getElementById('boxing-row');
+      if (bxRow) { bxRow.style.display = bundle.boxing > 0 ? '' : 'none'; if (bundle.boxing > 0) document.getElementById('boxing-value').textContent = '-' + fmt(bundle.boxing); }
+      if (bundle.discount - bundle.boxing > 0) {
+        discountVal.textContent = '-' + fmt(bundle.discount - bundle.boxing);
         discountRow.style.display = '';
         document.getElementById('bundle-label').textContent =
           bundle.pairs === 0 ? 'Full Car saving'
@@ -1423,7 +1447,7 @@
 
       if (bundleNudge) {
         if (bundle.oneAwayFromPair) {
-          bundleNudge.innerHTML = 'Add one more cover and save <em>$' + BUNDLE_PAIR_SAVING + '</em> &middot; any two count as a Twin Set';
+          bundleNudge.innerHTML = 'Add one more cover and save <em>$' + (BUNDLE_PAIR_SAVING + (boxingOn() ? 10 : 0)) + '</em> &middot; any two count as a Twin Set';
           bundleNudge.style.display = 'block';
         } else {
           bundleNudge.style.display = 'none';
@@ -1483,7 +1507,7 @@
         var fourCovers = trial.items.reduce(function(n, i){ return n + (/twin/i.test(i.id) ? 2 : 1) * i.qty; }, 0) >= 4;
         var priceLine = delta < offer.price
           ? '<strong>+$' + delta + '</strong> &middot; ' + (fourCovers ? 'Full Car pricing, $' + Math.round(thenPay) + ' for four covers' : 'Twin Set pricing, $' + Math.round(thenPay) + ' for the pair')
-          : '$89 &middot; free shipping';
+          : (boxingOn() ? '$79 &middot; Boxing Day price' : '$89 &middot; free shipping');
         if (fourCovers && delta < offer.price) offer.label = 'Second set for the other car, or the back row';
         var preNote = (offer.id.indexOf('midnight-black') === 0 && window.__stock && window.__stock['midnight-black'] && window.__stock['midnight-black'].status === 'preorder') ? ' <span class="xsell-pre">pre-order &middot; ships ' + (window.__stock['midnight-black'].ships || 'mid-January') + '</span>' : '';
         slot.innerHTML = '<div class="xsell">'
@@ -1516,7 +1540,10 @@
       btn.disabled = true; msg.className = 'promo-msg'; msg.textContent = 'Checking…';
       var cNow = getCart();
       var payable = getTotal(cNow) - bundleInfo(cNow).discount;
-      fetch('/api/validate-code?code=' + encodeURIComponent(code) + '&subtotal=' + payable)
+      if (codesBlocked(cNow)) { btn.disabled = false; msg.className = 'promo-msg err'; msg.textContent = NO_CODES; return; }
+      // the cart's lines go too, so the server can refuse a code on a Boxing Day price itself
+      var its = cNow.items.map(function (i) { return i.id + ':' + i.qty; }).join(',');
+      fetch('/api/validate-code?code=' + encodeURIComponent(code) + '&subtotal=' + payable + '&items=' + encodeURIComponent(its))
         .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
         .then(function (res) {
           btn.disabled = false;
@@ -1640,7 +1667,7 @@
             promo_code: (function () {
               var pr = getPromo();
               var base = getTotal(cart) - bundleInfo(cart).discount;
-              return (pr && promoAmount(pr, base) > 0) ? pr.code : undefined;
+              return (pr && !codesBlocked(cart) && promoAmount(pr, base) > 0) ? pr.code : undefined;
             })(),
           }),
         });

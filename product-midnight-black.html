@@ -1418,6 +1418,22 @@
     mixed:   { price: 89,  was: 138,  label: "$89 AUD" },
     fullcar: { price: 159, was: 276,  label: "$159 AUD" }
   };
+  // Boxing Day sale (to midnight at the end of Sun 4 Jan 2027, Sydney; api/_boxing.js charges the same): a pair is
+  // $79 against its genuine $89 until 26 Dec, four covers $149 against $159, the Front & Back Set $159. The page
+  // goes back to the everyday prices by itself once the window has passed.
+  if (Date.now() < Date.parse('2027-01-05T00:00:00+11:00')) (function () {
+    TIERS.twin = { price: 79, was: 89, label: '$79 AUD' };
+    TIERS.mixed = { price: 79, was: 89, label: '$79 AUD' };
+    TIERS.fullcar = { price: 149, was: 159, label: '$149 AUD' };
+    [['pack-twin', 89, 79], ['pack-mixed', 89, 79], ['pack-fullcar', 159, 149]].forEach(function (x) {
+      var b = document.getElementById(x[0]); if (!b) return;
+      var pr = b.querySelector('.pack-opt-price'); if (pr) pr.innerHTML = '<s class="pack-was">$' + x[1] + '</s> $' + x[2] + ' <span class="pack-opt-currency">AUD</span>';
+      b.querySelectorAll('.pack-opt-list li').forEach(function (li) { if (/^\s*Save \$/.test(li.textContent)) li.innerHTML = 'Boxing Day: save $10 &middot; free Australia Post shipping, tracked'; });
+    });
+    var mix = document.querySelector('.pack-mix'); if (mix) mix.textContent = 'Mix colours freely: any two covers price as a Twin Set ($79), any four as a Full Car ($149).';
+    var fs = document.querySelector('.fbc-body strong'); if (fs) fs.innerHTML = 'Front &amp; Back Set &middot; <s style="opacity:.6;font-weight:400">$169</s> $159';
+    var fa = document.querySelector('.fbc-add'); if (fa) fa.innerHTML = 'Add the set &middot; $159';
+  })();
   (function(){
     var btns = { single: document.getElementById('pack-single'),
                  twin: document.getElementById('pack-twin'),
@@ -1790,6 +1806,19 @@
 /* Cart drawer: the whole cart without leaving the product page. */
 (function () {
   var FREE_SHIP = 80, SHIP_RATE = 9.95, PAIR_SAVE = 49, TWINPAIR_SAVE = 19, PROMO_KEY = 'altara-promo';
+  // Boxing Day sale, same window and rule as api/_boxing.js: $10 off per pair, $10 in all per Full Car, the Front &
+  // Back Set $159, and no code on top of a Boxing Day price.
+  var BOXING_END = Date.parse('2027-01-05T00:00:00+11:00');
+  function boxingOn(){ return Date.now() < BOXING_END; }
+  var NO_CODES = 'Codes can\u2019t be combined with the Boxing Day price.';
+  // A saved cart always shows today's line price, the one checkout charges (a Twin Set line stays $89: the sale's
+  // $10 is a saving row, as it is a coupon on the Stripe page).
+  function linePrice(id){ id=String(id);
+    if(/^frontback-/.test(id)) return boxingOn() ? 159 : 169;
+    if(/-twin$/.test(id)) return 89;
+    if(id==='rear-seat-cover') return 109;
+    if(/^(midnight-black|contrast-white)$/.test(id)) return 69;
+    return null; }
   var $ = function (id) { return document.getElementById(id); };
   var drawer = $('cd'), overlay = $('cd-overlay');
   function canonImg(id){ id=String(id);
@@ -1801,13 +1830,15 @@
 
   function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){
     return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
-  function cart(){ try { return JSON.parse(localStorage.getItem('altara-cart')) || {items:[]}; } catch(e){ return {items:[]}; } }
+  function cart(){ try { var c = JSON.parse(localStorage.getItem('altara-cart')) || {items:[]}; (c.items||[]).forEach(function(i){ var lp=linePrice(i.id); if(lp!=null) i.price=lp; }); return c; } catch(e){ return {items:[]}; } }
   function save(c){ localStorage.setItem('altara-cart', JSON.stringify(c));
     var n=c.items.reduce(function(s,i){return s+i.qty;},0);
     var b=document.getElementById('cart-badge'); if(b){ b.textContent=n; b.classList.toggle('show', n>0); } }
   function fmt(n){ return '$' + n.toFixed(2); }
   function promo(){ try { return JSON.parse(localStorage.getItem(PROMO_KEY)) || null; } catch(e){ return null; } }
-  function bundleDisc(c){ var singles=c.items.filter(function(i){return /^(midnight-black|contrast-white)$/.test(i.id);}).reduce(function(n,i){return n+i.qty;},0); var twins=c.items.filter(function(i){return /-twin$/.test(i.id);}).reduce(function(n,i){return n+i.qty;},0); return Math.floor(singles/2)*PAIR_SAVE + Math.floor((Math.floor(singles/2)+twins)/2)*TWINPAIR_SAVE; }
+  function bundleDisc(c){ var singles=c.items.filter(function(i){return /^(midnight-black|contrast-white)$/.test(i.id);}).reduce(function(n,i){return n+i.qty;},0); var twins=c.items.filter(function(i){return /-twin$/.test(i.id);}).reduce(function(n,i){return n+i.qty;},0); return Math.floor(singles/2)*PAIR_SAVE + Math.floor((Math.floor(singles/2)+twins)/2)*TWINPAIR_SAVE + boxingDisc(c); }
+  function boxingDisc(c){ if(!boxingOn()) return 0; var singles=c.items.filter(function(i){return /^(midnight-black|contrast-white)$/.test(i.id);}).reduce(function(n,i){return n+i.qty;},0); var twins=c.items.filter(function(i){return /-twin$/.test(i.id);}).reduce(function(n,i){return n+i.qty;},0); var pairs=Math.floor(singles/2)+twins; return (pairs-Math.floor(pairs/2))*10; }
+  function codesBlocked(c){ return boxingOn() && (boxingDisc(c)>0 || c.items.some(function(i){ return /^frontback-/.test(i.id); })); }
   function promoAmt(p, base){ if(!p) return 0;
     if (p.minimum && base < p.minimum) return 0;
     var d = p.amount_off ? Number(p.amount_off) : base*(Number(p.percent_off)||0)/100;
@@ -1846,9 +1877,10 @@
     var twinSave = c.items.reduce(function(s,i){ return s + (/-twin$/.test(String(i.id)) ? 49*i.qty : 0); }, 0);
     var bd = bundleDisc(c);
     var p = promo();
-    var pd = promoAmt(p, subtotal - bd);
+    var bx = boxingDisc(c), blocked = codesBlocked(c);
+    var pd = blocked ? 0 : promoAmt(p, subtotal - bd);
     var after = subtotal - bd - pd;
-    var shipBase = subtotal - bd;                          // free shipping is judged before any code, exactly as checkout does
+    var shipBase = subtotal - bd + bx;                          // free shipping is judged before any code and before the Boxing Day saving, exactly as checkout does
     var ship = shipBase >= FREE_SHIP ? 0 : SHIP_RATE;
     var total = after + ship;
 
@@ -1927,7 +1959,11 @@
 
     // promo message
     var msg = $('cd-promo-msg');
-    if (p && pd>0) { msg.className='cd-promo-msg ok';
+    if (p && blocked) { msg.className='cd-promo-msg err';
+      msg.innerHTML = esc(NO_CODES)+' <a href="#" id="cd-promo-rm">Remove</a>';
+      var rm0=$('cd-promo-rm'); rm0.addEventListener('click',function(e){e.preventDefault();
+        localStorage.removeItem(PROMO_KEY); paint();});
+    } else if (p && pd>0) { msg.className='cd-promo-msg ok';
       msg.innerHTML = esc(p.code)+' applied &middot; <a href="#" id="cd-promo-rm">Remove</a>';
       var rm=$('cd-promo-rm'); rm.addEventListener('click',function(e){e.preventDefault();
         localStorage.removeItem(PROMO_KEY); paint();});
@@ -1940,7 +1976,8 @@
     // rows
     var rows = '<div class="cd-row"><span>Subtotal</span><span>'+fmt(subtotal)+'</span></div>';
     if (twinSave>0) rows += '<div class="cd-row save"><span>You\u2019re saving vs singles</span><span>'+fmt(twinSave)+'</span></div>';
-    if (bd>0) rows += '<div class="cd-row save"><span>Twin Set bundle</span><span>-'+fmt(bd)+'</span></div>';
+    if (bd-bx>0) rows += '<div class="cd-row save"><span>Twin Set bundle</span><span>-'+fmt(bd-bx)+'</span></div>';
+    if (bx>0) rows += '<div class="cd-row save"><span>Boxing Day saving</span><span>-'+fmt(bx)+'</span></div>';
     if (pd>0) rows += '<div class="cd-row save"><span>Code '+esc(p.code)+'</span><span>-'+fmt(pd)+'</span></div>';
     rows += '<div class="cd-row"><span>Shipping</span><span>'+(ship===0?'Free':fmt(ship))+'</span></div>';
     rows += '<div class="cd-row tot"><span>Total</span><span>'+fmt(total)+'</span></div>';
@@ -1964,7 +2001,10 @@
     if(!code){ msg.className='cd-promo-msg err'; msg.textContent='Enter a code first.'; inp.focus(); return; }
     btn.disabled=true; msg.className='cd-promo-msg'; msg.textContent='Checking…';
     var c0=cart(); var payable=c0.items.reduce(function(s,i){return s+i.price*i.qty;},0)-bundleDisc(c0);
-    fetch('/api/validate-code?code='+encodeURIComponent(code)+'&subtotal='+payable)
+    if (codesBlocked(c0)) { btn.disabled=false; msg.className='cd-promo-msg err'; msg.textContent=NO_CODES; return; }
+    // the cart's lines go too, so the server can refuse a code on a Boxing Day price itself
+    var its=c0.items.map(function(i){ return i.id+':'+i.qty; }).join(',');
+    fetch('/api/validate-code?code='+encodeURIComponent(code)+'&subtotal='+payable+'&items='+encodeURIComponent(its))
       .then(function(r){ return r.json().then(function(j){ return {ok:r.ok,j:j}; }); })
       .then(function(res){ btn.disabled=false;
         if(!res.ok){ msg.className='cd-promo-msg err'; msg.textContent=res.j.error||'That code is not valid'; return; }
@@ -1990,7 +2030,7 @@
       body:JSON.stringify({ items:c.items.map(function(i){return {id:i.id,qty:i.qty};}),
         fbp:readCookie('_fbp'), fbc:readCookie('_fbc'),
         promo_code:(function(){ var pr=promo(); var base=c.items.reduce(function(s,i){return s+i.price*i.qty;},0)-bundleDisc(c);
-          return (pr && promoAmt(pr,base)>0)?pr.code:undefined; })() })})
+          return (pr && !codesBlocked(c) && promoAmt(pr,base)>0)?pr.code:undefined; })() })})
       .then(function(r){ return r.json(); })
       .then(function(d){ if(d.url) window.location.href=d.url;
         else { btn.disabled=false; $('cd-checkout-label').textContent='Checkout'; alert(d.error||'Checkout failed. Try again.'); } })

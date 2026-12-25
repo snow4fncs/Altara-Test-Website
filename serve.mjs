@@ -1,5 +1,6 @@
 import http from 'http';
 import { orderRef } from './api/_ref.js';
+import { boxingOn, boxingSaving, BOXING_NO_CODES } from './api/_boxing.js';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -536,6 +537,10 @@ const server = http.createServer(async (req, res) => {
   if (rawPath === '/api/validate-code') {
     const code = String(query.get('code')||'').toUpperCase();
     const subtotal = query.has('subtotal') ? Number(query.get('subtotal')) : NaN;   // absent = not judged, as in api/validate-code.js
+    if (boxingOn()) {   // Boxing Day: same refusal as api/validate-code.js
+      const its = query.has('items') ? String(query.get('items')).split(',').map(s => { const [id, q] = s.split(':'); return { id, qty: parseInt(q, 10) || 1 }; }).filter(i => i.id) : null;
+      if (!its || boxingSaving(its) > 0 || its.some(i => /^frontback-/.test(i.id))) return send(res, 400, { error: BOXING_NO_CODES, boxing: true });
+    }
     if (code === 'DEV10')  return send(res, 200, { code, name: 'Dev 10% off', percent_off: 10, amount_off: null, currency: 'aud', minimum: null });
     if (/^FRIEND[A-Z0-9]{6}$/.test(code)) {   // a referral code (api/_offers.js): $10 off orders of $80 or more
       if (Number.isFinite(subtotal) && subtotal < 80) return send(res, 400, { error: `${code} unlocks at $80. Add $${(80 - subtotal).toFixed(2).replace(/\.00$/, '')} more.`, minimum: 80 });

@@ -1078,7 +1078,7 @@
     // products, the same picture as the ad they tapped. Everyone else sees the Rear Seat Cover page unchanged.
     if (/[?&]v=set\b/.test(location.search)) (function () {
       document.documentElement.classList.add('v-set');
-      document.title = 'Front & Back Set | Altara | $169';
+      document.title = 'Front & Back Set | Altara | ' + (Date.now() < Date.parse('2027-01-05T00:00:00+11:00') ? '$159' : '$169');
       var h = document.querySelector('.pi-name'), c = document.querySelector('.pi-cat');
       if (h) h.innerHTML = 'Front &amp; Back<br><em>Set</em>';
       if (c) c.innerHTML = 'New &nbsp;·&nbsp; The whole car';
@@ -1328,8 +1328,19 @@
   var addonFor = (/[?&]addon=(cs_(?:live|test)_[A-Za-z0-9]+)/.exec(location.search) || [])[1] || '', addon = null;   // see "Add-on view" below
   var $ = function (q) { return document.querySelector(q); };
   var NAME = { 'midnight-black': 'Midnight Black', 'contrast-white': 'Contrast White' };
+  // Boxing Day sale (to midnight at the end of Sun 4 Jan 2027, Sydney; api/_boxing.js charges the same): the Front &
+  // Back Set is $159 against its genuine $169, the front pair $79 against $89. The Rear Seat Cover alone ($109) and the
+  // $80 add-on do not change. Everything here goes back to the everyday prices by itself when the window has passed.
+  var BOXING = Date.now() < Date.parse('2027-01-05T00:00:00+11:00');
+  var SET = BOXING ? 159 : 169, SET_WAS = BOXING ? 169 : 198, TWIN = BOXING ? 79 : 89;
+  if (BOXING) {
+    var rp = document.querySelector('#rs-price .rs-if-set'); if (rp) rp.innerHTML = '<b>$159</b><s>$169</s><span>AUD</span><em>Boxing Day price</em>';
+    var sp = document.querySelector('.fb-opt[data-opt="set"] .pack-opt-price'); if (sp) sp.innerHTML = '<s class="pack-was">$169</s> $159 <span class="pack-opt-currency">AUD</span>';
+    var tp = document.querySelector('.fb-opt[data-opt="twin"] .pack-opt-price'); if (tp) tp.innerHTML = '<s class="pack-was">$89</s> $79 <span class="pack-opt-currency">AUD</span>';
+    var fc = document.querySelector('.rs-set-ctas [data-pick="set"]'); if (fc) fc.innerHTML = 'Front &amp; Back Set &middot; $159';
+  }
   function paint() {
-    var set = opt === 'set', twin = opt === 'twin', fronts = set || twin, price = set ? 169 : twin ? 89 : addon ? addon.price : 109;
+    var set = opt === 'set', twin = opt === 'twin', fronts = set || twin, price = set ? SET : twin ? TWIN : addon ? addon.price : 109;
     document.querySelectorAll('.fb-opt').forEach(function (o) { var on = o.dataset.opt === opt; o.classList.toggle('active', on); o.setAttribute('aria-checked', on ? 'true' : 'false'); });
     document.querySelectorAll('.fb-sw').forEach(function (w) { var on = fronts && w.dataset.colour === colour; w.classList.toggle('is-on', on); w.setAttribute('aria-pressed', on ? 'true' : 'false'); });
     $('#fb-colour').classList.toggle('is-off', !fronts);
@@ -1350,9 +1361,9 @@
     $('#rs-sum-rear').hidden = twin;
     $('#rs-sum-colour').textContent = NAME[colour];
     $('#rs-sum-rear-when').textContent = set ? (frontPre ? 'Pre-order. Ships with your front covers in ' + frontWhen + ', in one parcel.' : 'Pre-order. Follows in mid-January in a second parcel, at no extra cost.') : 'Pre-order. Ships in mid-January, with tracking.';
-    $('#rs-sum-was').textContent = set ? '$198' : addon ? '$' + addon.was : '';
+    $('#rs-sum-was').textContent = set ? '$' + SET_WAS : twin && BOXING ? '$89' : addon ? '$' + addon.was : '';
     $('#rs-sum-now').textContent = '$' + price;
-    $('#rs-sum-save').innerHTML = set ? 'You save $29 &middot; free shipping' : addon ? 'You save $' + (addon.was - addon.price) + ' &middot; free shipping' : 'Free shipping';
+    $('#rs-sum-save').innerHTML = set ? (BOXING ? 'Boxing Day price, ends Sun 4 Jan &middot; free shipping' : 'You save $29 &middot; free shipping') : twin && BOXING ? 'Boxing Day price, ends Sun 4 Jan &middot; free shipping' : addon ? 'You save $' + (addon.was - addon.price) + ' &middot; free shipping' : 'Free shipping';
     if (addon) {
       $('#fb-rear-price').innerHTML = '<s class="pack-was">$' + addon.was + '</s> $' + addon.price + ' <span class="pack-opt-currency">AUD</span>';
       $('#rs-order-label').textContent = 'Your offer';
@@ -1364,10 +1375,10 @@
     $('#rs-refund').hidden = twin && !frontPre;
     $('#rs-refund').textContent = set && !frontPre ? 'Full refund on the Rear Seat Cover any time before it ships. ' : 'Full refund any time before it ships. ';
     $('#rs-guarantee').textContent = (fronts ? '60' : '30') + '-day fit guarantee';
-    btn.innerHTML = set ? (frontPre ? 'Pre-order' : 'Add to cart') + ' &middot; $169 &middot; Save $29' : twin ? (frontPre ? 'Pre-order' : 'Add to cart') + ' &middot; $89' : 'Pre-order &middot; $' + price;
+    btn.innerHTML = set ? (frontPre ? 'Pre-order' : 'Add to cart') + ' &middot; $' + SET + ' &middot; Save $' + (SET_WAS - SET) : twin ? (frontPre ? 'Pre-order' : 'Add to cart') + ' &middot; $' + TWIN : 'Pre-order &middot; $' + price;
     // phone bar
     $('#satc-name').innerHTML = set ? 'Front &amp; Back Set &middot; ' + NAME[colour] : twin ? 'Front covers &middot; ' + NAME[colour] : 'Rear Seat Cover &middot; pre-order';
-    $('#satc-price').innerHTML = set ? '<span class="satc-save">SAVE $29</span><s style="opacity:.6;font-size:0.85em">$198</s> <strong>$169</strong>'
+    $('#satc-price').innerHTML = set ? '<span class="satc-save">SAVE $' + (SET_WAS - SET) + '</span><s style="opacity:.6;font-size:0.85em">$' + SET_WAS + '</s> <strong>$' + SET + '</strong>'
       : addon ? '<span class="satc-save">SAVE $' + (addon.was - addon.price) + '</span><s style="opacity:.6;font-size:0.85em">$' + addon.was + '</s> <strong>$' + price + '</strong>' : '<strong>$' + price + '</strong>';
     barBtn.textContent = opt === 'rear' || frontPre ? 'Pre-order' : 'Add to cart';
   }
