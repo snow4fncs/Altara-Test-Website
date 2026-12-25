@@ -1332,11 +1332,11 @@
   // Back Set is $159 against its genuine $169, the front pair $79 against $89. The Rear Seat Cover alone ($109) and the
   // $80 add-on do not change. Everything here goes back to the everyday prices by itself when the window has passed.
   var BOXING = Date.now() < Date.parse('2027-01-05T00:00:00+11:00');
-  var SET = BOXING ? 159 : 169, SET_WAS = BOXING ? 169 : 198, TWIN = BOXING ? 79 : 89;
+  var SET = BOXING ? 159 : 169, SET_WAS = 198, TWIN = BOXING ? 79 : 89;
   if (BOXING) {
-    var rp = document.querySelector('#rs-price .rs-if-set'); if (rp) rp.innerHTML = '<b>$159</b><s>$169</s><span>AUD</span><em>Boxing Day price</em>';
-    var sp = document.querySelector('.fb-opt[data-opt="set"] .pack-opt-price'); if (sp) sp.innerHTML = '<s class="pack-was">$169</s> $159 <span class="pack-opt-currency">AUD</span>';
-    var tp = document.querySelector('.fb-opt[data-opt="twin"] .pack-opt-price'); if (tp) tp.innerHTML = '<s class="pack-was">$89</s> $79 <span class="pack-opt-currency">AUD</span>';
+    var rp = document.querySelector('#rs-price .rs-if-set'); if (rp) rp.innerHTML = '<b>$159</b><s>$198</s><span>AUD</span><em>Save $39</em>';
+    var sp = document.querySelector('.fb-opt[data-opt="set"] .pack-opt-price'); if (sp) sp.innerHTML = '<s class="pack-was">$198</s> $159 <span class="pack-opt-currency">AUD</span>';
+    var tp = document.querySelector('.fb-opt[data-opt="twin"] .pack-opt-price'); if (tp) tp.innerHTML = '<s class="pack-was">$138</s> $79 <span class="pack-opt-currency">AUD</span>';
     var fc = document.querySelector('.rs-set-ctas [data-pick="set"]'); if (fc) fc.innerHTML = 'Front &amp; Back Set &middot; $159';
   }
   function paint() {
@@ -1361,7 +1361,7 @@
     $('#rs-sum-rear').hidden = twin;
     $('#rs-sum-colour').textContent = NAME[colour];
     $('#rs-sum-rear-when').textContent = set ? (frontPre ? 'Pre-order. Ships with your front covers in ' + frontWhen + ', in one parcel.' : 'Pre-order. Follows in mid-January in a second parcel, at no extra cost.') : 'Pre-order. Ships in mid-January, with tracking.';
-    $('#rs-sum-was').textContent = set ? '$' + SET_WAS : twin && BOXING ? '$89' : addon ? '$' + addon.was : '';
+    $('#rs-sum-was').textContent = set ? '$' + SET_WAS : twin && BOXING ? '$138' : addon ? '$' + addon.was : '';
     $('#rs-sum-now').textContent = '$' + price;
     $('#rs-sum-save').innerHTML = set ? (BOXING ? 'Boxing Day price, ends Sun 4 Jan &middot; free shipping' : 'You save $29 &middot; free shipping') : twin && BOXING ? 'Boxing Day price, ends Sun 4 Jan &middot; free shipping' : addon ? 'You save $' + (addon.was - addon.price) + ' &middot; free shipping' : 'Free shipping';
     if (addon) {

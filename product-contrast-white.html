@@ -1591,16 +1591,16 @@
   // $79 against its genuine $89 until 26 Dec, four covers $149 against $159, the Front & Back Set $159. The page
   // goes back to the everyday prices by itself once the window has passed.
   if (Date.now() < Date.parse('2027-01-05T00:00:00+11:00')) (function () {
-    TIERS.twin = { price: 79, was: 89, label: '$79 AUD' };
-    TIERS.mixed = { price: 79, was: 89, label: '$79 AUD' };
-    TIERS.fullcar = { price: 149, was: 159, label: '$149 AUD' };
-    [['pack-twin', 89, 79], ['pack-mixed', 89, 79], ['pack-fullcar', 159, 149]].forEach(function (x) {
+    TIERS.twin = { price: 79, was: 138, label: '$79 AUD' };
+    TIERS.mixed = { price: 79, was: 138, label: '$79 AUD' };
+    TIERS.fullcar = { price: 149, was: 276, label: '$149 AUD' };
+    [['pack-twin', 138, 79], ['pack-mixed', 138, 79], ['pack-fullcar', 276, 149]].forEach(function (x) {
       var b = document.getElementById(x[0]); if (!b) return;
       var pr = b.querySelector('.pack-opt-price'); if (pr) pr.innerHTML = '<s class="pack-was">$' + x[1] + '</s> $' + x[2] + ' <span class="pack-opt-currency">AUD</span>';
-      b.querySelectorAll('.pack-opt-list li').forEach(function (li) { if (/^\s*Save \$/.test(li.textContent)) li.innerHTML = 'Boxing Day: save $10 &middot; free Australia Post shipping, tracked'; });
+      b.querySelectorAll('.pack-opt-list li').forEach(function (li) { if (/^\s*Save \$/.test(li.textContent)) li.innerHTML = 'Boxing Day: save $' + (x[1] - x[2]) + ' on singles ($10 under our everyday price) &middot; free tracked shipping'; });
     });
     var mix = document.querySelector('.pack-mix'); if (mix) mix.textContent = 'Mix colours freely: any two covers price as a Twin Set ($79), any four as a Full Car ($149).';
-    var fs = document.querySelector('.fbc-body strong'); if (fs) fs.innerHTML = 'Front &amp; Back Set &middot; <s style="opacity:.6;font-weight:400">$169</s> $159';
+    var fs = document.querySelector('.fbc-body strong'); if (fs) fs.innerHTML = 'Front &amp; Back Set &middot; <s style="opacity:.6;font-weight:400">$198</s> $159';
     var fa = document.querySelector('.fbc-add'); if (fa) fa.innerHTML = 'Add the set &middot; $159';
   })();
   (function(){

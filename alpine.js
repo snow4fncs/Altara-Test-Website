@@ -24,7 +24,7 @@
     var b = stockOf(lv, 'midnight-black');
     if (b.status === 'out') return null;
     var pre = b.status === 'preorder' ? ' \u00b7 pre-order, ships ' + (b.ships || 'mid-January') : '';
-    return { t: 'Boxing Day sale: 2 covers $79 (was $89)' + pre + ' \u00b7 ends 4 Jan', s: 'Boxing Day sale: 2 covers $79', h: 'product-midnight-black.html', k: 'boxing' };
+    return { t: 'Boxing Day sale: 2 covers $79, save $59 on 2 singles' + pre + ' \u00b7 ends 4 Jan', s: 'Boxing Day: 2 covers $79, save $59', h: 'product-midnight-black.html', k: 'boxing' };
   }
   function boxingFoot(lv) {
     var b = stockOf(lv, 'midnight-black');
@@ -157,6 +157,7 @@
         '<li class="bf-row"><span>2 covers</span><b>$89</b><i>save $49</i></li>' +
         '<li class="bf-row"><span>4 covers</span><b>$159</b><i>save $117</i></li>' +
       '</ul>' +
+      '<p class="bf-note">Against covers bought singly at $69 each. Our everyday Twin Set is $89.</p>' +
       '<p class="bf-foot">' + esc(panelFoot(cachedStock())) + '</p>';
     function put(anchor, extra) {
       if (!anchor || $('.bf')) return;
@@ -181,9 +182,10 @@
     var foot = boxingFoot(cachedStock()); if (!foot) return;
     var html = '<p class="bf-h">Boxing Day sale</p>' +
       '<ul class="bf-rows">' +
-        '<li class="bf-row"><span>2 covers</span><b>$79</b><i>was $89</i></li>' +
-        '<li class="bf-row"><span>4 covers</span><b>$149</b><i>was $159</i></li>' +
+        '<li class="bf-row"><span>2 covers</span><b>$79</b><i><s>$138</s> save $59</i></li>' +
+        '<li class="bf-row"><span>4 covers</span><b>$149</b><i><s>$276</s> save $127</i></li>' +
       '</ul>' +
+      '<p class="bf-note">Against covers bought singly at $69 each. Our everyday Twin Set is $89.</p>' +
       '<p class="bf-foot">' + esc(foot) + '</p>';
     function put(anchor, extra) {
       if (!anchor || $('.bf')) return;
@@ -475,7 +477,7 @@
     });
     // homepage showcase, features and craft blocks
     var sc = $('.showcase-copy'); if (sc && !$('.qa-inline', sc)) { var w = document.createElement('div'); w.className = 'qa-inline'; w.appendChild(qaButton('midnight-black-twin', 'qa-primary')); w.appendChild(qaButton('contrast-white-twin', 'qa-ghost')); sc.appendChild(w); }
-    var fs = $('.features-sec'); if (fs && !$('.qa-strip', fs)) { var s = document.createElement('div'); s.className = 'qa-strip'; s.innerHTML = boxingOn() ? '<p><strong>Boxing Day sale: two covers $79 (was $89), delivered free.</strong> 60-day fit guarantee. Ends Sun 4 Jan.</p>' : '<p><strong>Two covers, $89, delivered free.</strong> 60-day fit guarantee.</p>'; var btns = document.createElement('div'); btns.className = 'qa-strip-btns'; btns.appendChild(qaButton('midnight-black-twin', 'qa-primary')); btns.appendChild(qaButton('contrast-white-twin', 'qa-ghost')); s.appendChild(btns); fs.appendChild(s); }
+    var fs = $('.features-sec'); if (fs && !$('.qa-strip', fs)) { var s = document.createElement('div'); s.className = 'qa-strip'; s.innerHTML = boxingOn() ? '<p><strong>Boxing Day sale: two covers $79 (2 singles cost $138), delivered free.</strong> 60-day fit guarantee. Ends Sun 4 Jan.</p>' : '<p><strong>Two covers, $89, delivered free.</strong> 60-day fit guarantee.</p>'; var btns = document.createElement('div'); btns.className = 'qa-strip-btns'; btns.appendChild(qaButton('midnight-black-twin', 'qa-primary')); btns.appendChild(qaButton('contrast-white-twin', 'qa-ghost')); s.appendChild(btns); fs.appendChild(s); }
     var cc = $('.craft-copy'); if (cc && !$('.qa-inline', cc)) { var w2 = document.createElement('div'); w2.className = 'qa-inline'; w2.appendChild(qaButton('midnight-black-twin', 'qa-primary')); cc.appendChild(w2); }
   }
 
@@ -483,7 +485,7 @@
   function injectStickyBar() {
     if (!document.body.classList.contains('page-index')) return;
     var bar = document.createElement('div'); bar.className = 'home-satc'; bar.id = 'home-satc'; bar.setAttribute('aria-hidden', 'true');
-    bar.innerHTML = '<div class="home-satc-info"><span class="home-satc-k">Midnight Black · Twin Set</span><span class="home-satc-p">' + (boxingOn() ? '<s>$89</s> $79' : '$89') + ' <small>delivered free</small></span></div>';
+    bar.innerHTML = '<div class="home-satc-info"><span class="home-satc-k">Midnight Black · Twin Set</span><span class="home-satc-p">' + (boxingOn() ? '<s>$138</s> $79' : '$89') + ' <small>delivered free</small></span></div>';
     bar.appendChild(qaButton('midnight-black-twin', 'home-satc-btn'));
     document.body.appendChild(bar);
     var hero = $('.hero'), on = false;
@@ -754,7 +756,7 @@
   injectQuickAdd(); injectStickyBar(); injectFaqSearch();
   // Boxing Day: the home page's own price lines say the sale price while it lasts (the static HTML keeps $89/$169).
   if (boxingOn()) {
-    var ctaP = $('.cta-strip p'); if (ctaP && /\$89/.test(ctaP.textContent)) ctaP.textContent = 'Boxing Day sale: two covers $79 (was $89), delivered free. A 60-day fit guarantee on every Twin Set.';
+    var ctaP = $('.cta-strip p'); if (ctaP && /\$89/.test(ctaP.textContent)) ctaP.textContent = 'Boxing Day sale: two covers $79, $59 less than two singles, delivered free. A 60-day fit guarantee on every Twin Set.';
     var rbSet = $('a.rb-set'); if (rbSet && /\$169/.test(rbSet.textContent)) rbSet.innerHTML = 'Or the whole car: Front &amp; Back Set, $159 <span>(Boxing Day price)</span>';
   }
   // product page pack cards: the saving and the free tracked shipping line carry the gold
