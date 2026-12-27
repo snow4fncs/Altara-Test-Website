@@ -342,3 +342,4 @@ variations of our own winners first. Study and panel: `ad-src/research/2026-12-0
 - 23 Dec pass: no verdict due; plinth alone 20-22 Dec $31 / 1 order, just over $30; held at $10 floor, owner told.
 - 24 Dec pass: no verdict due; plinth alone 21-23 Dec $27 / 2 orders = $13.70, under $30; held at $10.
 - 26 Dec: Boxing Day sale tests built (BD-A winners reworked $79, BD-B Higgsfield beach house), $20 each, paused until the $79 site deploys; panel ranked B mess > D second-cover-$10 > C beach > A plinth (A kept: proven seller).
+- 27 Dec: BD day 1: BD-A1 (plinth $79) 1 sale on $19, BD-B beach ads $20 0 ATC (watch, kill at $30 no ATC), BD-A2 not delivering. Hold $50.

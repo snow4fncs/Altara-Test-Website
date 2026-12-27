@@ -307,3 +307,10 @@ JOBS.push(
   { name: 'bd-beach', tpl: 'photo', params: { img: '/ad-src/batch3/bd-beachhouse.jpg', hk: 'Summer is hard<br><em>on car seats.</em>', pos: 'center 30%', h1: 'Two covers. <span style="text-decoration:line-through;opacity:.55;font-size:.72em">$89</span> $79.', sub: 'Boxing Day sale · ships mid-January · delivered free' } },
   { name: 'bd-beach-69', tpl: 'photo', params: { img: '/ad-src/batch3/bd-beachhouse.jpg', hk: 'One cover is $69.<br><em>The second is $10.</em>', pos: 'center 30%', h1: 'Boxing Day sale', sub: 'Ships mid-January · refundable until then' } },
 );
+
+// 27 Dec 2026, owner: "make white available for pre-order as well. I've ordered 100 pieces ... maximize pre-orders".
+// Contrast White pre-order ships early February (owner 17 Dec: end of January to early February; the later date is said).
+JOBS.push(
+  { name: 'bd-both', tpl: 'plinth', params: { eb: 'Boxing Day sale · both colours', h1: 'Two covers. <span style="text-decoration:line-through;opacity:.55;font-size:.72em">$89</span> $79.', sub: 'Pre-order either colour · refundable until it ships' } },
+  { name: 'bd-white', tpl: 'photo', params: { img: '/Product%20Photos/opt/twin-set-contrast-white-1200.jpg', hk: 'Contrast White<br><em>is on pre-order.</em>', h1: 'Two covers. <span style="text-decoration:line-through;opacity:.55;font-size:.72em">$89</span> $79.', sub: 'Boxing Day sale · ships early February' } },
+);
