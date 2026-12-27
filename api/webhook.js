@@ -118,14 +118,48 @@ export function orderRef(session, items = []) {
   return buildRef(session.payment_intent || session.id || '', items);
 }
 
+// The pre-ordered colours named in a session's metadata ("midnight-black,contrast-white"), for the recovery email.
+const preorderColours = skus => {
+  const n = String(skus || '').split(',').map(k => ({ 'midnight-black': 'Midnight Black', 'contrast-white': 'Contrast White' })[k]).filter(Boolean);
+  return n.length ? n.join(' and ') : 'Midnight Black';
+};
+
 // A date for emails, in Sydney time: "8 December".
 const sydDate = unix => new Date(unix * 1000).toLocaleDateString('en-AU', { day: 'numeric', month: 'long', timeZone: 'Australia/Sydney' });
+
+// The pre-order box in the order email. Each pre-ordered thing is named with its own batch's date (Midnight Black
+// mid-January, Contrast White early February, the Rear Seat Cover mid-January); an order holding two dates ships
+// together at the later one, and says so.
+const inWhen = d => (/^end of/i.test(d) ? 'at the ' : /^(mid|early|late)/i.test(d) ? 'in ' : '') + d;
+const goldDate = d => `<strong style="color:#C4A97A;">${esc(d)}</strong>`;
+function preorderNoteHtml(items, latest, split) {
+  const when = d => (/^end of/i.test(d) ? 'at the ' : /^(mid|early|late)/i.test(d) ? 'in ' : '') + goldDate(d);
+  if (split) return `Your front covers ship now, and we email the tracking the day they leave. Your Rear Seat Cover is a pre-order from the batch landing ${when(latest)}: it follows in a second parcel at no extra cost, with its own tracking. Changed your mind about it? Reply to this email for a full refund on it any time before it ships.`;
+  const pre = items.filter(i => i.preorder);
+  const units = list => list.reduce((n, i) => n + (i.qty || 1) * (/twin/i.test(i.name || '') ? 2 : 1), 0);
+  const groups = [];
+  for (const [colour, re] of [['Midnight Black', /midnight|black/i], ['Contrast White', /contrast|white/i]]) {
+    const rows = pre.filter(i => !/rear/i.test(i.name || '') && re.test(i.name || ''));
+    if (rows.length) groups.push({ what: `Your ${colour} cover${units(rows) > 1 ? 's' : ''}`, plural: units(rows) > 1, ships: rows[0].ships || latest });
+  }
+  const rear = pre.filter(i => /rear/i.test(i.name || ''));
+  if (rear.length) groups.push({ what: 'Your Rear Seat Cover', plural: false, rear: true, ships: rear[0].ships || latest });
+  const dates = [...new Set(groups.map(g => g.ships))];
+  if (dates.length > 1) {
+    return groups.map((g, k) => `${k ? g.what.replace(/^Your/, 'your') : g.what} ${g.plural ? 'are' : 'is'} from the batch landing ${when(g.ships)}`).join(', and ')
+      + `. Your whole order ships together ${inWhen(latest)}, once it has all landed, and we email you the tracking number then. Changed your mind? Reply to this email for a full refund any time before it ships, no questions.`;
+  }
+  if (rear.length) return `Your Rear Seat Cover is a pre-order from the batch landing ${when(latest)}. Your whole order ships together the day it arrives, and we email you the tracking number then. Want anything else in this order sooner, or changed your mind? Reply to this email and we will sort it, full refund any time before it ships.`;
+  const what = groups.length > 1 ? 'Your Midnight Black and Contrast White covers' : groups.length ? groups[0].what : 'Your covers';
+  const plural = groups.length > 1 || (groups[0] && groups[0].plural);
+  return `${what} ${plural ? 'are' : 'is'} part of the batch landing ${when(latest)}. Your whole order ships together the day it arrives, and we email you the tracking number then. Changed your mind? Reply to this email for a full refund any time before it ships, no questions.`;
+}
 
 export function orderEmailHtml({ first, ref, items, subtotal, shipping, total, address, recipient, preorderShips = '', split = false, rearOffer = null, referral = null }) {
   const rows = items.map(i => `
       <tr>
         <td style="padding:12px 0;border-bottom:1px solid rgba(255,255,255,0.05);">
-          <p style="margin:0;font-size:13px;color:#EDE8DF;">${esc(i.name)}${i.preorder ? ' <span style="color:#C4A97A;font-size:11px;letter-spacing:.1em;text-transform:uppercase;">&middot; pre-order</span>' : ''}</p>
+          <p style="margin:0;font-size:13px;color:#EDE8DF;">${esc(i.name)}${i.preorder ? ` <span style="color:#C4A97A;font-size:11px;letter-spacing:.1em;text-transform:uppercase;">&middot; pre-order${i.ships ? `, ships ${esc(i.ships)}` : ''}</span>` : ''}</p>
           <p style="margin:3px 0 0;font-size:11px;color:#72787F;">Qty ${esc(i.qty)}</p>
         </td>
         <td align="right" style="padding:12px 0;border-bottom:1px solid rgba(255,255,255,0.05);font-size:13px;color:#EDE8DF;white-space:nowrap;">${esc(money(i.price))}</td>
@@ -164,7 +198,7 @@ ${preorderShips ? `
   <tr><td style="padding:18px 48px 0;">
     <div style="border:1px solid rgba(196,169,122,0.45);padding:16px 18px;">
       <p style="margin:0 0 6px;font-size:9px;letter-spacing:0.22em;text-transform:uppercase;color:#C4A97A;">Pre-order</p>
-      <p style="margin:0;font-size:13px;line-height:1.6;color:#EDE8DF;">${split ? `Your front covers ship now, and we email the tracking the day they leave. Your Rear Seat Cover is a pre-order from the batch landing ${/^end of/i.test(preorderShips) ? 'at the ' : /^(mid|early|late)/i.test(preorderShips) ? 'in ' : ''}<strong style="color:#C4A97A;">${esc(preorderShips)}</strong>: it follows in a second parcel at no extra cost, with its own tracking. Changed your mind about it? Reply to this email for a full refund on it any time before it ships.` : items.some(i => i.preorder && /rear/i.test(i.name || '')) ? `Your Rear Seat Cover is a pre-order from the batch landing ${/^end of/i.test(preorderShips) ? 'at the ' : /^(mid|early|late)/i.test(preorderShips) ? 'in ' : ''}<strong style="color:#C4A97A;">${esc(preorderShips)}</strong>. Your whole order ships together the day it arrives, and we email you the tracking number then. Want anything else in this order sooner, or changed your mind? Reply to this email and we will sort it, full refund any time before it ships.` : `Your Midnight Black cover${items.filter(i => i.preorder).reduce((n, i) => n + (i.qty || 1), 0) > 1 || /twin/i.test(items.filter(i => i.preorder).map(i => i.name).join(' ')) ? 's are' : ' is'} part of the batch landing ${/^end of/i.test(preorderShips) ? 'at the ' : /^(mid|early|late)/i.test(preorderShips) ? 'in ' : ''}<strong style="color:#C4A97A;">${esc(preorderShips)}</strong>. Your whole order ships together the day it arrives, and we email you the tracking number then. Changed your mind? Reply to this email for a full refund any time before it ships, no questions.`}</p>
+      <p style="margin:0;font-size:13px;line-height:1.6;color:#EDE8DF;">${preorderNoteHtml(items, preorderShips, split)}</p>
     </div>
   </td></tr>` : ''}
 
@@ -286,6 +320,10 @@ export default async function handler(req, res) {
     // the flag travels with the item so the console and emails can say so.
     const preSkus = String(session.metadata?.preorder || '').split(',').filter(Boolean);
     const preShips = session.metadata?.preorder_ships || '';
+    // Each pre-ordered colour's own date ("midnight-black:mid-January,contrast-white:early February"); a session
+    // made before this field existed falls back to the one order-wide date.
+    const preDates = Object.fromEntries(String(session.metadata?.preorder_dates || '').split(',').map(x => x.split(':')).filter(x => x.length === 2 && x[1]));
+    const shipsFor = sku => preDates[sku] || preShips;
     const skuOfName = n => /rear/i.test(n || '') ? 'rear-seat' : /white|contrast/i.test(n || '') ? 'contrast-white' : /black|midnight/i.test(n || '') ? 'midnight-black' : null;
     const items = [];
     for (const item of lineItems.data) {
@@ -296,13 +334,13 @@ export default async function handler(req, res) {
         const colour = /white|contrast/i.test(name) ? 'Contrast White' : 'Midnight Black';
         const paid = item.amount_total / 100, frontShare = Math.round(paid * 89 / 198 * 100) / 100;
         const twin = { name: `${colour} Twin Set (Front & Back Set)`, qty: item.quantity, price: frontShare, set: 'front-back' };
-        if (preSkus.includes(skuOfName(colour))) { twin.preorder = true; twin.ships = preShips; }
+        if (preSkus.includes(skuOfName(colour))) { twin.preorder = true; twin.ships = shipsFor(skuOfName(colour)); }
         items.push(twin);
-        items.push({ name: 'Rear Seat Cover (Front & Back Set)', qty: item.quantity, price: Math.round((paid - frontShare) * 100) / 100, set: 'front-back', preorder: true, ships: preShips || 'mid-January' });
+        items.push({ name: 'Rear Seat Cover (Front & Back Set)', qty: item.quantity, price: Math.round((paid - frontShare) * 100) / 100, set: 'front-back', preorder: true, ships: preDates['rear-seat'] || preShips || 'mid-January' });
         continue;
       }
       const row = { name, qty: item.quantity, price: item.amount_total / 100 };
-      if (preSkus.includes(skuOfName(name))) { row.preorder = true; row.ships = preShips; }
+      if (preSkus.includes(skuOfName(name))) { row.preorder = true; row.ships = shipsFor(skuOfName(name)); }
       // An add-on order names the order it was added to. This is also the record that the offer was used.
       if (session.metadata?.addon_for && /rear/i.test(name)) row.addon_for = session.metadata.addon_for;
       items.push(row);
@@ -414,13 +452,13 @@ export default async function handler(req, res) {
       } else {
         const result = await sendEmail({
           to: email,
-          subject: /rear-seat/.test(session.metadata?.preorder || '') ? 'Your Rear Seat Cover pre-order is still saved' : session.metadata?.preorder ? 'Your Midnight Black pre-order is still saved' : 'You left something in your cart',
+          subject: /rear-seat/.test(session.metadata?.preorder || '') ? 'Your Rear Seat Cover pre-order is still saved' : session.metadata?.preorder ? `Your ${preorderColours(session.metadata.preorder)} pre-order is still saved` : 'You left something in your cart',
           html: recoveryEmailHtml({
             recoveryUrl,
             amount: (session.amount_total || 0) / 100,
             currency: session.currency,
             preorderShips: session.metadata?.preorder ? (session.metadata.preorder_ships || 'mid-January') : '',
-            preorderWhat: /rear-seat/.test(session.metadata?.preorder || '') ? 'The Rear Seat Cover' : 'Midnight Black',
+            preorderWhat: /,/.test(session.metadata?.preorder || '') ? 'Your order' : /rear-seat/.test(session.metadata?.preorder || '') ? 'The Rear Seat Cover' : preorderColours(session.metadata?.preorder),
           }),
           tag: 'cart_recovery',
         });

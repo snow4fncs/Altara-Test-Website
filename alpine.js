@@ -18,18 +18,46 @@
   // unchanged, and codes do not stack with the sale price. Read through boxingOn() at the moment of use.
   var BOXING_END = Date.parse('2027-01-05T00:00:00+11:00');
   function boxingOn() { return Date.now() < BOXING_END; }
-  // The Boxing Day line: only Midnight Black is for sale (white is sold out), so the line says what black really
-  // does: on pre-order it names the ship date from the stock feed; sold out, there is no line.
+  // Ship-date labels in order ("mid-January" before "early February"), so an order holding pre-orders from two
+  // batches is told the later date. Same rule as api/stock.js shipsRank: months counted forward from this month.
+  var MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+  function shipsRank(label) {
+    var s = String(label || '').toLowerCase(), m = -1;
+    MONTHS.forEach(function (x, i) { if (m < 0 && s.indexOf(x) !== -1) m = i; });
+    if (m < 0) return -1;
+    var phase = /early|start|beginning/.test(s) ? 0 : /end|late/.test(s) ? 2 : 1;
+    return ((m - new Date().getMonth() + 12) % 12) * 3 + phase;
+  }
+  function laterShips(a, b) { return !a ? (b || '') : !b ? a : shipsRank(b) > shipsRank(a) ? b : a; }
+  function inWhen(d) { return (/^end of/i.test(d) ? 'at the ' : /^(mid|early|late)/i.test(d) ? 'in ' : '') + d; }
+  window.alpineLaterShips = laterShips; window.alpineInWhen = inWhen;
+  // The Boxing Day line and panel foot speak for the colour on the page (a product page), or else for the shop as a
+  // whole. Both colours sell as pre-orders from 27 Dec 2026 (Midnight Black mid-January, Contrast White early
+  // February), so each says its own date; a colour that is sold out drops out, and with neither for sale there is no line.
+  var FRONTS = ['midnight-black', 'contrast-white'], FRONT_NAME = { 'midnight-black': 'Midnight Black', 'contrast-white': 'Contrast White' };
+  function saleColours(lv) {
+    var page = document.body.getAttribute('data-product');
+    if (FRONTS.indexOf(page) !== -1 && stockOf(lv, page).status !== 'out') return [page];
+    return FRONTS.filter(function (c) { return stockOf(lv, c).status !== 'out'; });
+  }
   function boxingLine(lv) {
-    var b = stockOf(lv, 'midnight-black');
-    if (b.status === 'out') return null;
-    var pre = b.status === 'preorder' ? ' \u00b7 pre-order, ships ' + (b.ships || 'mid-January') : '';
-    return { t: 'Boxing Day sale: 2 covers $79, save $59 on 2 singles' + pre + ' \u00b7 ends 4 Jan', s: 'Boxing Day: 2 covers $79, save $59', h: 'product-midnight-black.html', k: 'boxing' };
+    var cs = saleColours(lv); if (!cs.length) return null;
+    var pres = cs.filter(function (c) { return stockOf(lv, c).status === 'preorder'; });
+    var dates = pres.map(function (c) { return stockOf(lv, c).ships || 'soon'; });
+    // in stock somewhere, or one ship date: say it; two dates: the earliest, as "from"
+    var pre = pres.length && pres.length === cs.length
+      ? ' \u00b7 pre-order, ships ' + (dates[0] !== dates[dates.length - 1] ? 'from ' + dates.reduce(function (a, b) { return shipsRank(b) < shipsRank(a) ? b : a; }) : dates[0]) : '';
+    return { t: 'Boxing Day sale: 2 covers $79, save $59 on 2 singles' + pre + ' \u00b7 ends 4 Jan', s: 'Boxing Day: 2 covers $79, save $59', h: cs.length === 1 ? 'product-' + cs[0] + '.html' : 'collection.html', k: 'boxing' };
   }
   function boxingFoot(lv) {
-    var b = stockOf(lv, 'midnight-black');
-    if (b.status === 'out') return '';
-    return (b.status === 'preorder' ? 'Pre-order: ships ' + (b.ships || 'mid-January') : 'Delivered free') + ' \u00b7 Sale ends Sun 4 Jan';
+    var page = document.body.getAttribute('data-product');
+    if (FRONTS.indexOf(page) !== -1 && stockOf(lv, page).status === 'out') return '';   // a sold-out colour's page has no sale panel
+    var cs = saleColours(lv); if (!cs.length) return '';
+    var pres = cs.filter(function (c) { return stockOf(lv, c).status === 'preorder'; });
+    var shipLine = !pres.length ? 'Delivered free'
+      : cs.length === 1 ? 'Pre-order: ships ' + (stockOf(lv, cs[0]).ships || 'soon')
+      : 'Pre-order: ' + pres.map(function (c) { return FRONT_NAME[c] + ' ships ' + (stockOf(lv, c).ships || 'soon'); }).join(', ');
+    return shipLine + ' \u00b7 Sale ends Sun 4 Jan';
   }
   // Christmas delivery can only be promised for what ships now. While Midnight Black (the main product) is a
   // pre-order or sold out, the "order by 15 Dec" lines are replaced by the true ship date.
@@ -171,12 +199,14 @@
   })();
 
   /* ───────────── 1b-3. Boxing Day offer panel (to 4 Jan 2027) ─────────────
-     The Christmas panel's twin, in two places only: the collection header and the Midnight Black product page.
-     Not on the Rear Seat Cover page and not on Contrast White (sold out). The foot says the true ship date from the
-     stock feed and when the sale ends. It removes itself at midnight on 4 Jan (Sydney), with the announcement line. */
+     The Christmas panel's twin: the collection header and both front cover product pages (Contrast White too, now it
+     sells as a pre-order; a sold-out colour's page drops the panel). Not on the Rear Seat Cover page. The foot says the
+     true ship date from the stock feed and when the sale ends. It removes itself at midnight on 4 Jan (Sydney), with
+     the announcement line. */
   (function () {
     if (!boxingOn()) return;
-    var onBlack = /product-midnight-black/.test(location.pathname) || document.body.getAttribute('data-product') === 'midnight-black';
+    var page = document.body.getAttribute('data-product');
+    var onBlack = FRONTS.indexOf(page) !== -1 || /product-(midnight-black|contrast-white)/.test(location.pathname);
     var onColl = !!$('.collection-header .collection-desc');
     if (!onBlack && !onColl) return;
     var foot = boxingFoot(cachedStock()); if (!foot) return;
@@ -266,6 +296,24 @@
   }
   function isPreorder(colour) { var s = STOCK[colour] || cachedStock()[colour]; return !!(s && s.status === 'preorder'); }   // falls back to this visit's last signal until the live one arrives
   function isOut(colour) { var s = STOCK[colour]; return !!(s && s.status === 'out'); }
+  function shipsOf(colour) { var s = STOCK[colour] || cachedStock()[colour]; return (s && s.status === 'preorder' && s.ships) || ''; }
+  // One parcel, one date: when a cart's front covers come from two batches (Midnight Black mid-January, Contrast
+  // White early February), or a pre-order sits with covers in stock, the order ships together at the later date.
+  // Checkout says the same. The Rear Seat Cover beside in-stock front covers keeps its own second parcel instead.
+  window.alpineShipTogether = function (cart) {
+    var items = (cart && cart.items) || [], dates = [], now = false, rear = '';
+    items.forEach(function (i) {
+      if (i.id === 'rear-seat-cover' || /^frontback-/.test(i.id)) rear = PRODUCTS['rear-seat-cover'].preorder;
+      if (i.id === 'rear-seat-cover') return;
+      var p = PRODUCTS[i.id]; if (!p || FRONTS.indexOf(p.colour) === -1) return;
+      var d = shipsOf(p.colour); if (d) dates.push(d); else now = true;
+    });
+    if (!dates.length) return null;
+    var distinct = dates.filter(function (d, k) { return dates.indexOf(d) === k; });
+    if (distinct.length < 2 && !now) return null;
+    var latest = dates.concat(rear ? [rear] : []).reduce(laterShips, '');
+    return { ships: latest, text: 'Your order ships together ' + inWhen(latest) + ', in one parcel.' };
+  };
 
   window.alpineAdd = function (id, qty, source) {
     var p = PRODUCTS[id]; if (!p) return;
@@ -307,15 +355,17 @@
     var alone = kind === 'rear' ? PRODUCTS['rear-seat-cover'].price : kind === 'fronts' ? shownPrice(colour + '-twin') : 0;
     var save = alone - delta;
     if (save <= 0) return null;                                                                   // nothing to offer
-    var end = set.split || 'mid-January', when = function (d) { return (/^end of/i.test(d) ? 'at the ' : /^(mid|early|late)/i.test(d) ? 'in ' : '') + d; };
+    var tog = window.alpineShipTogether(c);                                                      // another colour's later batch holds the whole order
+    var end = laterShips(set.split || 'mid-January', tog ? tog.ships : ''), when = function (d) { return (/^end of/i.test(d) ? 'at the ' : /^(mid|early|late)/i.test(d) ? 'in ' : '') + d; };
     return {
       kind: kind, setId: setId, colour: colour, delta: delta, alone: alone, save: save, after: after,
       image: kind === 'fronts' ? PRODUCTS[colour + '-twin'].image : PRODUCTS['rear-seat-cover'].image,
       label: kind === 'rear' ? 'Add the back seat' : kind === 'fronts' ? 'Add the front pair' : 'Front & Back Set price',
       name: kind === 'rear' ? 'Rear Seat Cover' : kind === 'fronts' ? COLOUR_NAME[colour] + ' Twin Set' : 'Your covers, priced as the set',
       price: kind === 'merge' ? 'Save $' + save : '+$' + delta, was: kind === 'merge' ? '' : '$' + alone,
-      note: kind === 'rear' ? (isPreorder(colour) ? 'Pre-order: ships with your front covers ' + when(end) + ', in one parcel.' : 'Pre-order: follows ' + when(end) + '. Your front covers still ship now.')
-          : kind === 'fronts' ? (isPreorder(colour) ? 'Pre-order: both ship together ' + when(end) + '.' : 'The front covers ship now. The Rear Seat Cover follows ' + when(end) + '.')
+      note: tog && kind !== 'merge' ? 'Pre-order: ships with the rest of your order ' + when(end) + ', in one parcel.'
+          : kind === 'rear' ? (isPreorder(colour) ? 'Pre-order: ships with your front covers ' + when(laterShips(shipsOf(colour), end)) + ', in one parcel.' : 'Pre-order: follows ' + when(end) + '. Your front covers still ship now.')
+          : kind === 'fronts' ? (isPreorder(colour) ? 'Pre-order: both ship together ' + when(laterShips(shipsOf(colour), end)) + '.' : 'The front covers ship now. The Rear Seat Cover follows ' + when(end) + '.')
           : 'The same covers for $' + set.price + ', not $' + (set.price + save) + '.',
       cta: kind === 'merge' ? 'Apply' : '+ Add'
     };
@@ -388,10 +438,12 @@
       items.innerHTML = c.items.map(function (i) {
         var p = PRODUCTS[i.id] || {}; var pre = !!p.preorder || isPreorder(p.colour || '');
         return '<div class="ald-item" data-id="' + esc(i.id) + '"><img src="' + esc(i.image || p.image || '') + '" alt="" width="64" height="64">' +
-          '<div class="ald-item-info"><p class="ald-item-name">' + esc(i.name) + '</p>' + (p.split ? (isPreorder(p.colour) ? '<p class="ald-item-note">Pre-order · the whole set ships together ' + esc(p.split) + '</p>' : '<p class="ald-item-note">Front covers ship now · Rear Seat Cover is a pre-order, follows ' + esc(p.split) + '</p>') : pre ? '<p class="ald-item-note">Pre-order · ships ' + esc(p.preorder || (STOCK[p.colour] && STOCK[p.colour].ships) || 'soon') + '</p>' : '<p class="ald-item-note">In stock · ships same day weekdays</p>') +
+          '<div class="ald-item-info"><p class="ald-item-name">' + esc(i.name) + '</p>' + (p.split ? (isPreorder(p.colour) ? '<p class="ald-item-note">Pre-order · the whole set ships together ' + esc(laterShips(shipsOf(p.colour), p.split)) + '</p>' : '<p class="ald-item-note">Front covers ship now · Rear Seat Cover is a pre-order, follows ' + esc(p.split) + '</p>') : pre ? '<p class="ald-item-note">Pre-order · ships ' + esc(p.preorder || (STOCK[p.colour] && STOCK[p.colour].ships) || 'soon') + '</p>' : '<p class="ald-item-note">In stock · ships same day weekdays</p>') +
           '<div class="ald-qty"><button type="button" data-act="dec" aria-label="Decrease quantity">&minus;</button><span>' + i.qty + '</span><button type="button" data-act="inc" aria-label="Increase quantity">+</button><button type="button" class="ald-rm" data-act="rm">Remove</button></div></div>' +
           '<p class="ald-item-price">' + money(i.price * i.qty) + '</p></div>';
       }).join('');
+      var tog = window.alpineShipTogether(c);
+      if (tog) items.innerHTML += '<p class="ald-item-note ald-together">' + esc(tog.text) + '</p>';
       // The saving is measured against single covers at $69 each, so a Twin Set bought outright shows "You save $49"
       // just as the product page promised, and two singles paired into a Twin Set show the same figure.
       var single = (PRODUCTS['midnight-black'] && PRODUCTS['midnight-black'].price) || 69;

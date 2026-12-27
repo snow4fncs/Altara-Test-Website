@@ -1,6 +1,6 @@
 import Stripe from 'stripe';
 import { createClient } from '@supabase/supabase-js';
-import { summarise, preorderFor, PREORDER } from './stock.js';
+import { summarise, preorderFor, PREORDER, shipsRank, laterShips } from './stock.js';
 import { REAR_ADDON, rearAddonCheck } from './_offers.js';
 import { orderRef } from './_ref.js';
 import { boxingOn, boxingSaving, BOXING_FRONTBACK_PRICE } from './_boxing.js';
@@ -62,6 +62,14 @@ export const FRONTBACK_PRICE = 169;
 // $159 during the Boxing Day sale (api/_boxing.js), back to $169 by itself when it ends.
 export const frontbackPrice = (now = Date.now()) => (boxingOn(now) ? BOXING_FRONTBACK_PRICE : FRONTBACK_PRICE);
 const isFrontBack = id => Object.prototype.hasOwnProperty.call(FRONTBACK, String(id));
+
+// The names the Stripe prices above carry, used for a pre-order line priced inline (see line_items).
+const LINE_NAME = {
+  'midnight-black': 'Midnight Black',
+  'midnight-black-twin': 'Midnight Black - Twin Set',
+  'contrast-white': 'Contrast White',
+  'contrast-white-twin': 'Contrast White - Twin Set',
+};
 
 const PRICES = {
   'midnight-black': 69,
@@ -182,8 +190,11 @@ export default async function handler(req, res) {
     // Rear Seat Cover (alone or in a Front & Back Set): always a pre-order until its batch lands.
     const hasRear = items.some(i => i.id === 'rear-seat-cover' || isFrontBack(i.id));
     if (REAR_PREORDER.on && hasRear) preorder.push({ sku: REAR_PREORDER.sku, label: REAR_PREORDER.label, ships: REAR_PREORDER.ships });
-    // With more than one pre-order date, the latest one governs the shipment.
-    preorder.sort((a, b) => (/december/i.test(b.ships) ? 1 : 0) - (/december/i.test(a.ships) ? 1 : 0));
+    // With more than one pre-order date, the latest one governs the shipment: preorder[0] is always the latest.
+    preorder.sort((a, b) => shipsRank(b.ships) - shipsRank(a.ships));
+    const shipsOf = sku => (preorder.find(p => p.sku === sku) || {}).ships || '';
+    // Front covers from two batches (say Midnight Black mid-January, Contrast White early February), or a
+    // pre-order with in-stock front covers, leave together in one parcel at the later date (preorder[0].ships).
 
     // Meta's browser cookies and the user agent, carried through Stripe so the
     // webhook can attach them to the server-side Purchase event. Without these
@@ -201,7 +212,7 @@ export default async function handler(req, res) {
         return { quantity: item.qty || 1, price_data: { currency: 'aud', unit_amount: frontbackPrice(now) * 100, product_data: {
           name: FRONTBACK[item.id].name,
           description: preorder.some(p => p.sku === SKU_OF[item.id])
-            ? `Pre-order: the ${FRONTBACK[item.id].colour} Twin Set and the Rear Seat Cover ship together ${preorder[0].ships}.`
+            ? `Pre-order: the ${FRONTBACK[item.id].colour} Twin Set and the Rear Seat Cover ship together ${laterShips(shipsOf(SKU_OF[item.id]), REAR_PREORDER.on ? REAR_PREORDER.ships : '')}.`
             : `${FRONTBACK[item.id].colour} Twin Set ships now. Rear Seat Cover is a pre-order, ships ${REAR_PREORDER.ships}.`,
         } } };
       }
@@ -220,6 +231,17 @@ export default async function handler(req, res) {
       }
       const priceId = PRODUCTS[item.id];
       if (!priceId) throw new Error(`Unknown product: ${item.id}`);
+      // A pre-ordered front cover says so on its own line, with its own batch's date. Priced inline at the same
+      // figure and under the same name as its Stripe price, so the order rows, stock count and references read
+      // exactly as before.
+      const lineShips = isFrontCover(item.id) ? shipsOf(SKU_OF[item.id]) : '';
+      if (lineShips) {
+        const together = preorder[0].ships !== lineShips ? ` Your order ships together ${preorder[0].ships}.` : '';
+        return { quantity: item.qty || 1, price_data: { currency: 'aud', unit_amount: PRICES[item.id] * 100, product_data: {
+          name: LINE_NAME[item.id],
+          description: `Pre-order, ships ${lineShips}.${together}`,
+        } } };
+      }
       return { price: priceId, quantity: item.qty || 1 };
     });
 
@@ -287,6 +309,8 @@ export default async function handler(req, res) {
         boxing_day_aud: boxing ? String(boxing) : '',
         preorder: preorder.map(p => p.sku).join(','),
         preorder_ships: preorder[0] ? preorder[0].ships : '',
+        // Each pre-ordered colour's own date (sku:date,...), so the order rows and emails can say it per line.
+        preorder_dates: preorder.map(p => `${p.sku}:${p.ships}`).join(','),
         split: split ? '1' : '',
         addon_for: addon ? String(addon_for) : '',
         meta_fbp: metaContext.fbp,
@@ -302,7 +326,13 @@ export default async function handler(req, res) {
     } else if (preorder.length) {
       // "The rest ships with it" only when something in the order is NOT itself a pre-order.
       const frontInStock = items.some(i => (isFrontCover(i.id) || isFrontBack(i.id)) && !preorder.some(p => p.sku === SKU_OF[i.id]));
-      params.custom_text = { submit: { message: `Pre-order: ${preorder.map(p => p.label).join(' and ')} ${preorder.length > 1 ? 'ship' : 'ships'} ${preorder[0].ships}` + (frontInStock && preorder.some(p => p.sku === REAR_PREORDER.sku) ? ', and the rest of this order ships with it' : '') + `. Full refund any time before it leaves, just reply to your order email. We email tracking the day it ships.` } };
+      const dates = [...new Set(preorder.map(p => p.ships))];
+      // One date: "Pre-order: Contrast White ships early February". Two batches: each with its own date, then
+      // the plain fact that the order leaves together at the later one.
+      const said = dates.length > 1
+        ? `Pre-order: ${preorder.slice().reverse().map(p => `${p.label} ships ${p.ships}`).join(', ')}. Your whole order ships together ${preorder[0].ships}`
+        : `Pre-order: ${preorder.map(p => p.label).join(' and ')} ${preorder.length > 1 ? 'ship' : 'ships'} ${preorder[0].ships}` + (frontInStock ? ', and the rest of this order ships with it' : '');
+      params.custom_text = { submit: { message: said + `. Full refund any time before it leaves, just reply to your order email. We email tracking the day it ships.` } };
     }
 
     // The cart validated this before checkout; re-verify here because the

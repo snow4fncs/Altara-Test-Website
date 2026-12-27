@@ -15,14 +15,19 @@ if (!r.ok) throw new Error('read failed ' + r.status);
 const orders = await r.json();
 // A pre-order line is held only while its colour has not landed (live stock band not ok/low).
 const lv = await fetch('https://www.altaradesign.com/api/stock-level').then(x => x.ok ? x.json() : {}).catch(() => ({}));
-const held = it => { if (!it.preorder) return false; const sku = /contrast/i.test(it.name) ? 'contrast-white' : /midnight/i.test(it.name) ? 'midnight-black' : null; const st = sku && lv[sku] && lv[sku].status; return !(st === 'ok' || st === 'low'); };
+const heldLine = it => { if (!it.preorder) return false; const sku = /contrast/i.test(it.name) ? 'contrast-white' : /midnight/i.test(it.name) ? 'midnight-black' : null; const st = sku && lv[sku] && lv[sku].status; return !(st === 'ok' || st === 'low'); };
+// A front cover pre-order still waiting holds the whole order (it ships together, at the later date when two colours
+// are on pre-order); only the Rear Seat Cover goes on its own in a second parcel. Same rule as the packing console.
+const frontHeld = o => (o.items || []).some(i => !i.sent_at && !/rear/i.test(i.name || '') && heldLine(i));
+let cur = null;
+const held = it => (cur && frontHeld(cur) && !it.sent_at) || heldLine(it);
 
 const plan = [], skipped = [];
 for (const l of labels) {
   const hits = orders.filter(o => norm(o.customer_name) === norm(l.name) && String(o.shipping_address?.postal_code || '').trim() === l.postcode);
-  const preorder = hits.some(o => (o.items || []).some(held));
   if (hits.length !== 1) { skipped.push(l.name + ' ' + l.postcode + ': ' + hits.length + ' matching unshipped orders'); continue; }
-  const o = hits[0];
+  const o = hits[0]; cur = o;
+  const preorder = (o.items || []).some(held);
   // Split shipping (Front & Back Set, or front covers bought with a Rear Seat Cover): the in-stock lines go now
   // with this label through 'ship_part'; the order stays open for the pre-order line. An order whose in-stock
   // lines have already gone, or that is all pre-order, is skipped.
@@ -33,7 +38,8 @@ for (const l of labels) {
   console.log((part ? 'PART  ' : 'MATCH ') + o.customer_name + ' | ' + (o.shipping_address?.city || '') + ' ' + o.shipping_address?.postal_code + ' | ' + (part ? 'now: ' + ready.map(i => i.qty + 'x ' + i.name).join(', ') + ' | later: ' + (o.items || []).filter(held).map(i => i.name).join(', ') : (o.items || []).map(i => i.qty + 'x ' + i.name).join(', ')) + ' | ' + o.id.slice(0, 8) + ' -> ' + l.tracking);
 }
 for (const s of skipped) console.log('SKIP  ' + s);
-const left = orders.filter(o => !plan.some(p => p.o.id === o.id) && (o.items || []).some(i => !i.sent_at && !held(i)));
+cur = null;
+const left = orders.filter(o => !plan.some(p => p.o.id === o.id) && !frontHeld(o) && (o.items || []).some(i => !i.sent_at && !heldLine(i)));
 console.log('in-stock orders still unshipped after this: ' + left.length + (left.length ? ' (' + left.map(o => o.customer_name + ' ' + o.shipping_address?.postal_code).join('; ') + ')' : ''));
 
 if (apply) for (const { o, l, part } of plan) {

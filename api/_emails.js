@@ -82,7 +82,9 @@ export function recoveryEmailHtml({ recoveryUrl, amount, currency, preorderShips
     blocks:
       para(`Your cart is still saved. Picking up where you left off takes one click, no re-entering anything.`)
       + (preorderShips
-        ? para(`${preorderWhat} is a pre-order from the batch landing ${/^end of/i.test(preorderShips) ? 'at the ' : /^(mid|early|late)/i.test(preorderShips) ? 'in ' : ''}<strong style="color:${CREAM}">${preorderShips}</strong>. Reserving now holds your order, we email tracking the day it ships, and you can have a full refund any time before it leaves.`)
+        ? para(preorderWhat === 'Your order'   // pre-orders from two batches: the order leaves together at the later date
+          ? `Your order is a pre-order and ships together ${/^end of/i.test(preorderShips) ? 'at the ' : /^(mid|early|late)/i.test(preorderShips) ? 'in ' : ''}<strong style="color:${CREAM}">${preorderShips}</strong>. Reserving now holds your order, we email tracking the day it ships, and you can have a full refund any time before it leaves.`
+          : `${preorderWhat} is a pre-order from the batch landing ${/^end of/i.test(preorderShips) ? 'at the ' : /^(mid|early|late)/i.test(preorderShips) ? 'in ' : ''}<strong style="color:${CREAM}">${preorderShips}</strong>. Reserving now holds your order, we email tracking the day it ships, and you can have a full refund any time before it leaves.`)
         : para(`Two covers price as a Twin Set at <strong style="color:${CREAM}">$89</strong>, which is $49 off two singles and includes free shipping Australia-wide.`))
       + para(`Pay by card, Apple Pay, Google Pay, or in four instalments with Afterpay or Klarna. Zip is available too.`)
       + rule()

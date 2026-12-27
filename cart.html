@@ -1373,6 +1373,10 @@
         `;
         list.appendChild(article);
       });
+      // Two batches in one cart, or a pre-order with covers in stock: the order leaves together at the later date,
+      // in one parcel, as checkout says (alpine.js alpineShipTogether).
+      const tog = window.alpineShipTogether ? window.alpineShipTogether(cart) : null;
+      if (tog) { const tp = document.createElement('p'); tp.className = 'cart-item-meta cart-preorder cart-together'; tp.style.margin = '14px 0 0'; tp.textContent = tog.text; list.appendChild(tp); }
 
       const FREE_SHIP = 80;
       const SHIP_RATE = 9.95;
@@ -1494,11 +1498,21 @@
           offer = { id: cart.items[0].id.indexOf('midnight')===0 ? 'midnight-black-twin' : 'contrast-white-twin',
                     name: (cart.items[0].id.indexOf('midnight')===0 ? 'Midnight Black' : 'Contrast White') + ' Twin Set',
                     price:89, image: (cart.items[0].id.indexOf('midnight')===0 ? 'Product Photos/opt/twin-set-midnight-black-320.jpg' : 'Product Photos/opt/twin-set-contrast-white-320.jpg'), label:'Add a second pair at the Twin Set price' };
+        var stOf = function(id){ return (window.__stock && window.__stock[String(id).replace('-twin','')]) || {}; };
+        var otherOf = function(id){ return /^midnight/.test(id) ? 'contrast-white-twin' : 'midnight-black-twin'; };
+        // A sold-out colour is never offered: the other colour, or nothing.
+        if (offer && stOf(offer.id).status === 'out') {
+          var alt = otherOf(offer.id);
+          offer = (offer.label === 'Complete the car: the front pair' && stOf(alt).status !== 'out')
+            ? { id: alt, name: (/^midnight/.test(alt) ? 'Midnight Black' : 'Contrast White') + ' Twin Set', price:89, image:'Product Photos/opt/twin-set-' + alt.replace('-twin','') + '-320.jpg', label: offer.label } : null;
+        }
         if (!offer) { slot.innerHTML=''; return; }
-        // While black is a pre-order, offering it as the add-on would hold the whole order until
-        // November; offer a second white set that ships now instead.
-        if (offer.id === 'midnight-black-twin' && window.__stock && window.__stock['midnight-black'] && window.__stock['midnight-black'].status === 'preorder' && has('contrast-white'))
-          offer = { id:'contrast-white-twin', name:'Contrast White Twin Set', price:89, image:'Product Photos/opt/twin-set-contrast-white-320.jpg', label:'Second set, ships now' };
+        // A colour on pre-order would hold an in-stock order until its batch lands, so a cart of the other colour (in
+        // stock) is offered a second set of its own colour that ships now. With both colours on pre-order the other
+        // colour is offered, with its own ship date (the order then ships together at the later date).
+        var mine = has('contrast-white') && !has('midnight-black') ? 'contrast-white' : has('midnight-black') && !has('contrast-white') ? 'midnight-black' : null;
+        if (mine && offer.id !== mine + '-twin' && stOf(offer.id).status === 'preorder' && stOf(mine).status !== 'preorder' && stOf(mine).status !== 'out')
+          offer = { id: mine + '-twin', name: (mine === 'contrast-white' ? 'Contrast White' : 'Midnight Black') + ' Twin Set', price:89, image:'Product Photos/opt/twin-set-' + mine + '-320.jpg', label:'Second set, ships now' };
         // What the add actually costs once bundle pricing applies: a second Twin Set on top of a
         // Twin Set is +$70 (any four covers price as a Full Car, $159), not another $89.
         var trial = JSON.parse(JSON.stringify(cart)); var tx = trial.items.find(function(i){ return i.id === offer.id; });
@@ -1509,7 +1523,7 @@
           ? '<strong>+$' + delta + '</strong> &middot; ' + (fourCovers ? 'Full Car pricing, $' + Math.round(thenPay) + ' for four covers' : 'Twin Set pricing, $' + Math.round(thenPay) + ' for the pair')
           : (boxingOn() ? '$79 &middot; Boxing Day price' : '$89 &middot; free shipping');
         if (fourCovers && delta < offer.price) offer.label = 'Second set for the other car, or the back row';
-        var preNote = (offer.id.indexOf('midnight-black') === 0 && window.__stock && window.__stock['midnight-black'] && window.__stock['midnight-black'].status === 'preorder') ? ' <span class="xsell-pre">pre-order &middot; ships ' + (window.__stock['midnight-black'].ships || 'mid-January') + '</span>' : '';
+        var preNote = stOf(offer.id).status === 'preorder' ? ' <span class="xsell-pre">pre-order &middot; ships ' + (stOf(offer.id).ships || 'soon') + '</span>' : '';
         slot.innerHTML = '<div class="xsell">'
           + '<img src="' + offer.image + '" alt="">'
           + '<div class="xsell-info"><span class="xsell-k">' + offer.label + '</span>'
@@ -1602,7 +1616,7 @@
     function stockNote(id) {
       if (/^frontback-/.test(String(id))) {
         var fs = window.__stock && window.__stock[String(id).replace('frontback-', '')];
-        if (fs && fs.status === 'preorder') return '<p class="cart-item-meta cart-preorder">Pre-order · the whole set ships together ' + (fs.ships || 'mid-January') + '</p>';
+        if (fs && fs.status === 'preorder') return '<p class="cart-item-meta cart-preorder">Pre-order · the whole set ships together ' + (window.alpineLaterShips ? window.alpineLaterShips(fs.ships || 'mid-January', 'mid-January') : (fs.ships || 'mid-January')) + '</p>';
         return '<p class="cart-item-meta cart-split"><span><b>Ships now</b> the two front covers</span><span><b>Pre-order</b> the Rear Seat Cover, follows mid-January in a second parcel, no extra cost</span></p>';
       }
       if (String(id) === 'rear-seat-cover') {
@@ -1825,7 +1839,8 @@
       el.innerHTML='Front covers ship <strong style="color:var(--gold)">now</strong> &middot; Rear Seat Cover follows mid-January'; return;
     }
     if(typeof cartHasPreorder==='function' && cartHasPreorder()){
-      var ps=its.map(function(i){ var s=window.__stock&&window.__stock[String(i.id).replace('-twin','')]; return s&&s.ships; }).filter(Boolean)[0]||(hasRear?'mid-January':'mid-January');
+      // the latest date in the cart governs: the order ships together (Contrast White early February, Midnight Black mid-January)
+      var ps=its.map(function(i){ if(i.id==='rear-seat-cover') return 'mid-January'; if(/^frontback-/.test(i.id)){ var fs=window.__stock&&window.__stock[i.id.replace('frontback-','')]; return fs&&fs.status==='preorder'&&fs.ships&&window.alpineLaterShips ? window.alpineLaterShips(fs.ships,'mid-January') : 'mid-January'; } var s=window.__stock&&window.__stock[String(i.id).replace('-twin','')]; return s&&s.status==='preorder'&&s.ships; }).filter(Boolean).reduce(function(a,b){ return window.alpineLaterShips ? window.alpineLaterShips(a,b) : (a||b); }, '')||'mid-January';
       el.textContent='Pre-order in cart \u00b7 ships '+ps+' \u00b7 tracked with Australia Post'; return;
     }
     var n=new Date(new Date().toLocaleString('en-US',{timeZone:'Australia/Sydney'}));

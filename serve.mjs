@@ -6,7 +6,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;   // PORT=3001 runs a second copy for tests without touching the main one
 
 const MIME = {
   '.html': 'text/html',
@@ -483,12 +483,15 @@ const server = http.createServer(async (req, res) => {
     // Local stand-in for the public stock signal, matching live since the black batch landed on 25 Nov 2026.
     // To see the other states: { status: 'preorder', ships: '<date>', restock: '<date>' } or { status: 'out' }.
     // Switch the local state with /api/stock-level?dev=preorder (black sold out, selling as a pre-order),
-    // ?dev=whiteout (also white sold out, no batch on order) or ?dev=ok. It stays until changed or restarted.
+    // ?dev=whiteout (also white sold out, no batch on order), ?dev=whitepre (black in stock, white a pre-order,
+    // ships early February), ?dev=bothpre (both colours pre-order: black mid-January, white early February, as live
+    // from 27 Dec 2026) or ?dev=ok. It stays until changed or restarted.
     const dev = query.get('dev');
     if (dev) globalThis.__devStock = dev;
     const st = globalThis.__devStock || 'ok';
-    const black = st === 'ok' ? { status: 'ok' } : { status: 'preorder', ships: 'mid-January', restock: 'mid-January' };
-    const white = st === 'whiteout' ? { status: 'out', restock: 'none' } : { status: 'ok' };
+    const black = st === 'ok' || st === 'whitepre' ? { status: 'ok' } : { status: 'preorder', ships: 'mid-January', restock: 'mid-January' };
+    const white = st === 'whiteout' ? { status: 'out', restock: 'none' }
+      : st === 'bothpre' || st === 'whitepre' ? { status: 'preorder', ships: 'early February', restock: 'early February' } : { status: 'ok' };
     return send(res, 200, { 'midnight-black': black, 'contrast-white': white });
   }
   if (rawPath === '/api/waitlist' && req.method === 'POST') {

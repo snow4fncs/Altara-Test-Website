@@ -131,7 +131,7 @@ async function sendDueReviewRequests({ limit }) {
 // For updates the owner approves word for word (a delay, a confirmed ship date). The text comes in
 // the request; paragraphs may use {first}, {phrase} ("the Midnight Black Twin Set", "two Midnight
 // Black Twin Sets", "the Midnight Black cover") and {it} ("it" or "they"). dry: true returns who
-// would get it and sends nothing. One Resend batch call with an idempotency key, so a retry never
+// would get it and sends nothing. sku limits it to one batch's pre-orders. One Resend batch call with an idempotency key, so a retry never
 // double-sends, plus a copy to the shop inbox as the record of exactly what customers received.
 function greetName(raw) {
   let t = String(raw || '').trim().split(/\s+/)[0] || '';
@@ -148,10 +148,14 @@ function preorderPhrase(items) {
   const twins = units(pre.filter(i => /twin/i.test(i.name || '')));
   const fulls = units(pre.filter(i => /full\s*car/i.test(i.name || '')));
   const singles = units(pre.filter(i => !/twin|full\s*car/i.test(i.name || '')));
-  if (twins === 1 && !singles && !fulls) return { phrase: 'the Midnight Black Twin Set', it: 'it' };
-  if (twins === 2 && !singles && !fulls) return { phrase: 'two Midnight Black Twin Sets', it: 'they' };
-  if (!twins && singles === 1 && !fulls) return { phrase: 'the Midnight Black cover', it: 'it' };
-  return { phrase: 'your Midnight Black order', it: 'it', unusual: true };
+  // The colour comes from the pre-ordered lines (Midnight Black or, from 27 Dec 2026, Contrast White too).
+  const white = pre.some(i => /contrast|white/i.test(i.name || '')), black = pre.some(i => /midnight|black/i.test(i.name || ''));
+  if (white && black) return { phrase: 'your Midnight Black and Contrast White order', it: 'it', unusual: true };
+  const c = white ? 'Contrast White' : 'Midnight Black';
+  if (twins === 1 && !singles && !fulls) return { phrase: `the ${c} Twin Set`, it: 'it' };
+  if (twins === 2 && !singles && !fulls) return { phrase: `two ${c} Twin Sets`, it: 'they' };
+  if (!twins && singles === 1 && !fulls) return { phrase: `the ${c} cover`, it: 'it' };
+  return { phrase: `your ${c} order`, it: 'it', unusual: true };
 }
 function noticeHtml(subject, preheader, paras) {
   const body = paras.map((t, i) => `<p style="margin:0 0 ${i === paras.length - 2 ? 22 : 16}px;">${esc(t)}</p>`).join('\n');
@@ -182,10 +186,14 @@ async function preorderNotice(b) {
     .eq('status', 'paid').is('shipped_at', null).order('created_at', { ascending: true }).limit(1000);
   if (error) { console.error('preorder_notice query error:', error); return { status: 500, json: { error: 'Could not load orders' } }; }
 
+  const skuRe = { 'midnight-black': /midnight|black/i, 'contrast-white': /contrast|white/i, 'rear-seat': /rear/i }[String(b.sku || '')] || null;
   const seen = new Set();
   const list = [];
   for (const o of data || []) {
     if (o.tracking_number || !(o.items || []).some(i => i.preorder)) continue;
+    // b.sku ('midnight-black', 'contrast-white' or 'rear-seat') keeps a notice about one batch to that batch's
+    // customers: two colours are on pre-order at once from 27 Dec 2026, landing at different times.
+    if (skuRe && !(o.items || []).some(i => i.preorder && !i.sent_at && skuRe.test(String(i.name || '')) && (b.sku === 'rear-seat' || !/rear/i.test(String(i.name || ''))))) continue;
     const to = String(o.customer_email || '').trim();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to) || seen.has(to.toLowerCase())) continue;
     seen.add(to.toLowerCase());

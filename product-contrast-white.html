@@ -1536,7 +1536,8 @@
         place(); window.addEventListener('resize', place); var mi = pa.querySelector('.ph-main-img'); if (mi) { mi.addEventListener('load', place); if (window.ResizeObserver) new ResizeObserver(place).observe(mi); }
       }
       // the Front & Back Set card: with this colour on pre-order, the whole set ships together
-      var fe = document.querySelector('.fbc-body em'); if (fe) fe.innerHTML = 'Two front covers and the new Rear Seat Cover. <b>Pre-order</b>: the whole set ships together ' + (/^end of/i.test(ships) ? 'at the ' : /^(mid|early|late)/i.test(ships) ? 'in ' : '') + ships + '.';
+      var setShips = window.alpineLaterShips ? window.alpineLaterShips(ships, 'mid-January') : ships;   // the later of this colour's batch and the rear's
+      var fe = document.querySelector('.fbc-body em'); if (fe) fe.innerHTML = 'Two front covers and the new Rear Seat Cover. <b>Pre-order</b>: the whole set ships together ' + (/^end of/i.test(setShips) ? 'at the ' : /^(mid|early|late)/i.test(setShips) ? 'in ' : '') + setShips + '.';
       var ab = document.getElementById('add-to-cart-btn'); if (ab) ab.textContent = 'Pre-order · Add to Cart';
       var sb = document.getElementById('satc-btn'); if (sb) sb.textContent = 'Pre-order';
       document.querySelectorAll('.pi-step-s').forEach(function (st) { if (/Same day/.test(st.textContent)) st.textContent = 'Ships ' + ships; });
@@ -2079,6 +2080,9 @@
         + '<button type="button" class="cd-rm" data-rm="'+esc(i.id)+'">Remove</button></div>'
         + '</div>';
     }).join('');
+    // two batches, or a pre-order with covers in stock: the order leaves together at the later date (alpine.js)
+    var tog = window.alpineShipTogether ? window.alpineShipTogether(c) : null;
+    if (tog) $('cd-items').innerHTML += '<p class="cd-together" style="margin:4px 0 0;font-size:12.5px;line-height:1.5;color:var(--gold, #7A6B57);">'+esc(tog.text)+'</p>';
 
     // Add-on offer. First choice: complete the car at the Front & Back Set price (alpine.js 2a): a Twin Set is
     // offered the Rear Seat Cover for +$80. Otherwise the older offer below (the other colourway, or a second pair).
@@ -2104,11 +2108,13 @@
       name: (c.items[0].id.indexOf('midnight')===0 ? 'Midnight Black' : 'Contrast White') + ' Twin Set',
       price:89, image:canonImg(c.items[0].id.indexOf('midnight')===0?'midnight-black-twin':'contrast-white-twin'), label:'Add a second pair at the Twin Set price' };
     if (offer && window.__stock && window.__stock[offer.id.replace('-twin','')] && window.__stock[offer.id.replace('-twin','')].status === 'out') { $('cd-x-slot').innerHTML = ''; return; }
-    // While black is a pre-order, adding it to a white order would hold the whole order until
-    // it lands, so a white cart is offered a second white set that ships now.
-    var mbPre = window.__stock && window.__stock['midnight-black'] && window.__stock['midnight-black'].status === 'preorder';
-    if (mbPre && offer.id === 'midnight-black-twin' && has('contrast-white'))
-      offer = { id:'contrast-white-twin', name:'Contrast White Twin Set', price:89, image:'Product Photos/opt/twin-set-contrast-white-320.jpg', label:'Second set, ships now' };
+    // A colour on pre-order would hold an in-stock order until its batch lands, so a cart of the other colour (in
+    // stock) is offered a second set of its own colour that ships now. With both colours on pre-order the other
+    // colour is offered, and its own ship date is said (the order then ships together at the later date).
+    var stOf = function(id){ return (window.__stock && window.__stock[String(id).replace('-twin','')]) || {}; };
+    var mine = has('contrast-white') && !has('midnight-black') ? 'contrast-white' : has('midnight-black') && !has('contrast-white') ? 'midnight-black' : null;
+    if (mine && offer.id !== mine + '-twin' && stOf(offer.id).status === 'preorder' && stOf(mine).status !== 'preorder' && stOf(mine).status !== 'out')
+      offer = { id: mine + '-twin', name: (mine === 'contrast-white' ? 'Contrast White' : 'Midnight Black') + ' Twin Set', price:89, image:canonImg(mine + '-twin'), label:'Second set, ships now' };
     // Say what the add actually costs: a second Twin Set is +$70 under Full Car pricing.
     var trial = { items: c.items.map(function(i){ return { id:i.id, qty:i.qty, price:i.price }; }) };
     var tx = trial.items.find(function(i){ return i.id === offer.id; }); if (tx) tx.qty++; else trial.items.push({ id:offer.id, qty:1, price:offer.price });
@@ -2117,7 +2123,7 @@
     var fourUp = trial.items.reduce(function(n,i){ return n + (/-twin$/.test(i.id)?2:1)*i.qty; },0) >= 4;
     if (fourUp && delta < offer.price) offer.label = 'Second set for the other car';
     var priceTxt = delta < offer.price ? '+$' + delta + (fourUp ? ' &middot; $' + Math.round(payThen) + ' for four' : '') : '$' + offer.price;
-    var preTxt = (offer.id === 'midnight-black-twin' && mbPre) ? ' &middot; pre-order' : '';
+    var preTxt = stOf(offer.id).status === 'preorder' ? ' &middot; pre-order, ships ' + esc(stOf(offer.id).ships || 'soon') : '';
     $('cd-x-slot').innerHTML = '<div class="cd-x"><img src="'+esc(offer.image)+'" alt="">'
       + '<div class="cd-x-info"><span class="cd-x-k">'+esc(offer.label)+'</span>'
       + '<span class="cd-x-n">'+esc(offer.name)+' &middot; '+priceTxt+preTxt+'</span></div>'

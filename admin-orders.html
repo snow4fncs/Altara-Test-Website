@@ -472,8 +472,12 @@
       + '</div></details>';
   }
   // Split shipping (30 Nov 2026): lines already sent carry sent_at; a line waiting on stock is held.
-  function heldItems(o){ return (o.items||[]).filter(function(i){ return !i.sent_at && i.preorder && !landed(i); }); }
-  function nowItems(o){ return (o.items||[]).filter(function(i){ return !i.sent_at && !(i.preorder && !landed(i)); }); }
+  // 27 Dec 2026: a front cover pre-order still waiting on its batch holds the whole order (the shop tells those
+  // customers everything ships together, at the later date when two colours are on pre-order). Only the Rear Seat
+  // Cover is ever sent on its own in a second parcel.
+  function frontHeld(o){ return (o.items||[]).some(function(i){ return !i.sent_at && i.preorder && !/rear/i.test(String(i.name||'')) && !landed(i); }); }
+  function heldItems(o){ var all = frontHeld(o); return (o.items||[]).filter(function(i){ return !i.sent_at && (all || (i.preorder && !landed(i))); }); }
+  function nowItems(o){ var all = frontHeld(o); return (o.items||[]).filter(function(i){ return !i.sent_at && !all && !(i.preorder && !landed(i)); }); }
   function sentItems(o){ return (o.items||[]).filter(function(i){ return !!i.sent_at; }); }
   function isPart(o){ return nowItems(o).length > 0 && heldItems(o).length > 0; }
   // an order waits only when nothing in it can go yet

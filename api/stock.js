@@ -49,9 +49,10 @@ export function summarise(orders, movements) {
 // Public, coarse stock signal for the product pages (served at /api/stock-level by a rewrite in
 // vercel.json, so it does not count as another serverless function). A band, never the exact count.
 const LOW_AT = 60;
-// 9 Dec 2026: the owner has reordered 400 Midnight Black covers, landing mid-January. No Contrast White is on
-// order, so a sold-out white says so without promising a batch ('none' = no date line on the page).
-const RESTOCK = { 'midnight-black': 'mid-January', 'contrast-white': 'none' };  // edit when the supplier confirms
+// 9 Dec 2026: the owner has reordered 400 Midnight Black covers, landing mid-January.
+// 27 Dec 2026: the owner has ordered 100 Contrast White covers, shipping end of January to early February; the
+// later, safe date is the one said. ('none' = no date line on the page, for a colour with nothing on order.)
+const RESTOCK = { 'midnight-black': 'mid-January', 'contrast-white': 'early February' };  // edit when the supplier confirms
 // Pre-orders: a sold-out colour keeps selling against the incoming batch, with the ship date said
 // plainly everywhere (page, cart, Stripe, email, console). `cap` is how many covers may be pre-sold
 // before the colour falls back to plain sold-out, so a late shipment never over-promises.
@@ -65,7 +66,26 @@ const RESTOCK = { 'midnight-black': 'mid-January', 'contrast-white': 'none' };  
 // website automatically pre-order ... ship around mid-January"). Nothing changes while black is in stock; the
 // moment fewer than two covers remain, every page, the cart, checkout and the emails switch to pre-order by
 // themselves. cap 300 of 400, as before. Turn off when the batch is booked as received.
-export const PREORDER = { 'midnight-black': { on: true, ships: 'mid-January', cap: 300 } };
+// 27 Dec 2026: Contrast White sells as a pre-order too, against the 100-cover batch (owner: "make white available for
+// pre-order as well. I've ordered 100 pieces"). Ships early February (supplier said end of January to early
+// February). cap 90 of 100, the same margin for miscounts. Turn off when that batch is booked as received.
+export const PREORDER = {
+  'midnight-black': { on: true, ships: 'mid-January', cap: 300 },
+  'contrast-white': { on: true, ships: 'early February', cap: 90 },
+};
+// Orders ship-date labels ("mid-January", "end of January", "early February") so that when one order holds
+// pre-orders from two batches, the later date governs. Months are counted forward from the current month, so
+// January after December reads as later. A label with no month sorts first.
+const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+export function shipsRank(label, now = Date.now()) {
+  const s = String(label || '').toLowerCase();
+  const m = MONTHS.findIndex(x => s.includes(x));
+  if (m < 0) return -1;
+  const cur = new Date(now).getMonth();
+  const phase = /early|start|beginning/.test(s) ? 0 : /end|late/.test(s) ? 2 : 1;
+  return ((m - cur + 12) % 12) * 3 + phase;
+}
+export function laterShips(a, b) { return !a ? (b || '') : !b ? a : shipsRank(b) > shipsRank(a) ? b : a; }
 export function preorderFor(sku, remaining) {
   const p = PREORDER[sku];
   return p && p.on && remaining > -p.cap ? p : null;
