@@ -31,7 +31,7 @@ const stale = t => /end of (December|November)/i.test(t);
 await setStock('preorder');
 let pg = await open('product-midnight-black.html');
 let t = { bar: await q(pg, '.announce-bar .ab-msg.is-on'), panel: await q(pg, '.bf'), btn: await q(pg, '#add-to-cart-btn'), card: await q(pg, '.fbc'), steps: await q(pg, '.pi-steps'), top: await q(pg, '.pi-preorder-top') };
-ok('black page: the bar gives no Christmas order-by date', !/15 Dec/i.test(t.bar) && (/mid-January/i.test(t.bar) || /boxing day/i.test(t.bar)), t.bar);
+ok('black page: the bar gives no Christmas order-by date', !/15 Dec/i.test(t.bar) && (/mid-January/i.test(t.bar) || /boxing day|flash sale/i.test(t.bar)), t.bar);
 ok('black page: the sale panel no longer says order by 15 Dec', !!t.panel && !/15 Dec/i.test(t.panel) && /mid-January/i.test(t.panel), t.panel);
 ok('black page: button, note and steps say pre-order, ships mid-January', /pre-order/i.test(t.btn) && /Ships mid-January/i.test(t.top) && /Ships mid-January/i.test(t.steps), t.btn + ' | ' + t.steps);
 ok('black page: the Front & Back Set card says the whole set ships together', /whole set ships together in mid-January/i.test(t.card) && !/ship now/i.test(t.card), t.card);
@@ -56,7 +56,7 @@ ok('set page: the header says the whole set ships together', /whole set ships to
 pg = await open('collection.html'); t = { tiles: await q(pg, '.product-tile'), panel: await q(pg, '.bf') };
 ok('shop page: black tile says pre-order, ships mid-January; panel has no order-by date', /PRE-ORDER SHIPS MID-JANUARY[^|]*Midnight Black/i.test(t.tiles) && !/15 Dec/i.test(t.panel), t.tiles.slice(0, 160) + ' | ' + t.panel); await pg.close();
 pg = await open('index.html'); t = await q(pg, '.announce-bar .ab-msg.is-on');
-ok('home page: the bar gives no 15 Dec order-by date', !/15 Dec/i.test(t) && (/mid-January/i.test(t) || /boxing day/i.test(t)), t);
+ok('home page: the bar gives no 15 Dec order-by date', !/15 Dec/i.test(t) && (/mid-January/i.test(t) || /boxing day|flash sale/i.test(t)), t);
 ok('home page: no old date left on the page', !stale(await body(pg))); await pg.close();
 
 pg = await open('cart.html', [TW]); t = { item: await q(pg, '.cart-item'), offer: await q(pg, '#xsell-slot') };

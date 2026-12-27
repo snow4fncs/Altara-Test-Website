@@ -1588,10 +1588,10 @@
     mixed:   { price: 89,  was: 138,  label: "$89 AUD" },
     fullcar: { price: 159, was: 276,  label: "$159 AUD" }
   };
-  // Boxing Day sale (to midnight at the end of Sun 4 Jan 2027, Sydney; api/_boxing.js charges the same): a pair is
+  // Boxing Day sale (to midnight at the end of Thu 31 Dec 2026, Sydney; api/_boxing.js charges the same): a pair is
   // $79 against its genuine $89 until 26 Dec, four covers $149 against $159, the Front & Back Set $159. The page
   // goes back to the everyday prices by itself once the window has passed.
-  if (Date.now() < Date.parse('2027-01-05T00:00:00+11:00')) (function () {
+  if (Date.now() < Date.parse('2027-01-01T00:00:00+11:00')) (function () {
     TIERS.twin = { price: 79, was: 138, label: '$79 AUD' };
     TIERS.mixed = { price: 79, was: 138, label: '$79 AUD' };
     TIERS.fullcar = { price: 149, was: 276, label: '$149 AUD' };
@@ -1982,7 +1982,7 @@
   var FREE_SHIP = 80, SHIP_RATE = 9.95, PAIR_SAVE = 49, TWINPAIR_SAVE = 19, PROMO_KEY = 'altara-promo';
   // Boxing Day sale, same window and rule as api/_boxing.js: $10 off per pair, $10 in all per Full Car, the Front &
   // Back Set $159, and no code on top of a Boxing Day price.
-  var BOXING_END = Date.parse('2027-01-05T00:00:00+11:00');
+  var BOXING_END = Date.parse('2027-01-01T00:00:00+11:00');
   function boxingOn(){ return Date.now() < BOXING_END; }
   var NO_CODES = 'Codes can\u2019t be combined with the Boxing Day price.';
   // A saved cart always shows today's line price, the one checkout charges (a Twin Set line stays $89: the sale's

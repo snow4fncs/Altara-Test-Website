@@ -1204,8 +1204,8 @@
     // the cart always shows today's price, the same one checkout charges.
     // Boxing Day sale (owner approved 26 Dec 2026), same window and rule as api/_boxing.js, which is what checkout
     // charges: $10 off every pair of front covers ($79), $10 in all off a Full Car ($149), the Front & Back Set $159,
-    // and no code on top of a Boxing Day price. Back to the everyday prices by itself at midnight on 4 Jan (Sydney).
-    const BOXING_END = Date.parse('2027-01-05T00:00:00+11:00');
+    // and no code on top of a Boxing Day price. Back to the everyday prices by itself at midnight on 31 Dec (Sydney).
+    const BOXING_END = Date.parse('2027-01-01T00:00:00+11:00');
     function boxingOn() { return Date.now() < BOXING_END; }
     const NO_CODES = 'Codes can\u2019t be combined with the Boxing Day price.';
     const CURRENT_PRICE = { 'midnight-black': 69, 'contrast-white': 69, 'midnight-black-twin': 89, 'contrast-white-twin': 89, 'rear-seat-cover': 109, 'frontback-midnight-black': 169, 'frontback-contrast-white': 169 };
@@ -1272,7 +1272,7 @@
         oneAwayFromPair: singles % 2 === 1,
       };
     }
-    (function () { var pm = document.getElementById('pair-match'); if (pm && boxingOn()) pm.textContent = 'Adding a second pair? Any two covers price-match to $79 the pair until 4 Jan, automatically'; })();
+    (function () { var pm = document.getElementById('pair-match'); if (pm && boxingOn()) pm.textContent = 'Adding a second pair? Any two covers price-match to $79 the pair until midnight Thu 31 Dec, automatically'; })();
     function codesBlocked(cart) { return boxingOn() && (bundleInfo(cart).boxing > 0 || cart.items.some(i => /^frontback-/.test(i.id))); }
 
     // Where each cart line links back to. Built from a fixed map rather than

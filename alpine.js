@@ -12,11 +12,11 @@
   // first knows at once whether Midnight Black is in stock, on pre-order or sold out, with no flash of the wrong line.
   function cachedStock() { try { return JSON.parse(sessionStorage.getItem('altara-stock') || '{}') || {}; } catch (e) { return {}; } }
   function stockOf(lv, colour) { return (lv && lv[colour]) || {}; }
-  // Boxing Day sale (owner approved 26 Dec 2026): live until midnight at the end of Sun 4 Jan 2027 (Sydney), then off
+  // Boxing Day sale (owner approved 26 Dec 2026): live until midnight at the end of Thu 31 Dec 2026 (Sydney), then off
   // by itself. Same window and figures as api/_boxing.js, which is what checkout charges: every pair of front covers
   // $10 less ($79), four covers $149, the Front & Back Set $159. Singles, the Rear Seat Cover and the $80 add-on are
   // unchanged, and codes do not stack with the sale price. Read through boxingOn() at the moment of use.
-  var BOXING_END = Date.parse('2027-01-05T00:00:00+11:00');
+  var BOXING_END = Date.parse('2027-01-01T00:00:00+11:00');
   function boxingOn() { return Date.now() < BOXING_END; }
   // Ship-date labels in order ("mid-January" before "early February"), so an order holding pre-orders from two
   // batches is told the later date. Same rule as api/stock.js shipsRank: months counted forward from this month.
@@ -47,7 +47,7 @@
     // in stock somewhere, or one ship date: say it; two dates: the earliest, as "from"
     var pre = pres.length && pres.length === cs.length
       ? ' \u00b7 pre-order, ships ' + (dates[0] !== dates[dates.length - 1] ? 'from ' + dates.reduce(function (a, b) { return shipsRank(b) < shipsRank(a) ? b : a; }) : dates[0]) : '';
-    return { t: 'Boxing Day sale: 2 covers $79, save $59 on 2 singles' + pre + ' \u00b7 ends 4 Jan', s: 'Boxing Day: 2 covers $79, save $59', h: cs.length === 1 ? 'product-' + cs[0] + '.html' : 'collection.html', k: 'boxing' };
+    return { t: 'Flash sale: 2 covers $79, save $59 on 2 singles' + pre + ' \u00b7 ends midnight Thu 31 Dec', s: 'Flash sale: 2 covers $79, save $59', h: cs.length === 1 ? 'product-' + cs[0] + '.html' : 'collection.html', k: 'boxing' };
   }
   function boxingFoot(lv) {
     var page = document.body.getAttribute('data-product');
@@ -57,7 +57,7 @@
     var shipLine = !pres.length ? 'Delivered free'
       : cs.length === 1 ? 'Pre-order: ships ' + (stockOf(lv, cs[0]).ships || 'soon')
       : 'Pre-order: ' + pres.map(function (c) { return FRONT_NAME[c] + ' ships ' + (stockOf(lv, c).ships || 'soon'); }).join(', ');
-    return shipLine + ' \u00b7 Sale ends Sun 4 Jan';
+    return shipLine + ' \u00b7 Sale ends midnight Thu 31 Dec';
   }
   // Christmas delivery can only be promised for what ships now. While Midnight Black (the main product) is a
   // pre-order or sold out, the "order by 15 Dec" lines are replaced by the true ship date.
@@ -105,7 +105,7 @@
     // Black Friday weekend (26-30 Nov 2026): the ads say "2 covers $89, save $49", so the first thing on the
     // site says it too. Everyday bundle prices, no markdown. Drops out by itself at midnight on 30 Nov (Sydney).
     if (Date.now() < Date.parse('2026-12-01T00:00:00+11:00')) msgs.unshift({ t: 'Black Friday: 2 covers $89 (save $49) \u00b7 4 covers $159 (save $117) \u00b7 delivered free', s: 'Black Friday: 2 covers $89, save $49', h: 'collection.html' });
-    // Boxing Day sale (to 4 Jan 2027): first in the bar, gone by itself at midnight on 4 Jan (Sydney).
+    // Boxing Day sale (to 31 Dec 2026): first in the bar, gone by itself at midnight on 31 Dec (Sydney).
     if (boxingOn()) { var bx = boxingLine(cachedStock()); if (bx) msgs.unshift(bx); }
     var narrow = window.matchMedia('(max-width: 768px)');
     var label = function (m) { return narrow.matches ? m.s : m.t; };
@@ -198,10 +198,10 @@
     put($('#pi-price-display'), 'bf-pdp');
   })();
 
-  /* ───────────── 1b-3. Boxing Day offer panel (to 4 Jan 2027) ─────────────
+  /* ───────────── 1b-3. Boxing Day offer panel (to 31 Dec 2026) ─────────────
      The Christmas panel's twin: the collection header and both front cover product pages (Contrast White too, now it
      sells as a pre-order; a sold-out colour's page drops the panel). Not on the Rear Seat Cover page. The foot says the
-     true ship date from the stock feed and when the sale ends. It removes itself at midnight on 4 Jan (Sydney), with
+     true ship date from the stock feed and when the sale ends. It removes itself at midnight on 31 Dec (Sydney), with
      the announcement line. */
   (function () {
     if (!boxingOn()) return;
@@ -210,7 +210,7 @@
     var onColl = !!$('.collection-header .collection-desc');
     if (!onBlack && !onColl) return;
     var foot = boxingFoot(cachedStock()); if (!foot) return;
-    var html = '<p class="bf-h">Boxing Day sale</p>' +
+    var html = '<p class="bf-h">Boxing Day flash sale</p>' +
       '<ul class="bf-rows">' +
         '<li class="bf-row"><span>2 covers</span><b>$79</b><i><s>$138</s> save $59</i></li>' +
         '<li class="bf-row"><span>4 covers</span><b>$149</b><i><s>$276</s> save $127</i></li>' +
@@ -529,7 +529,7 @@
     });
     // homepage showcase, features and craft blocks
     var sc = $('.showcase-copy'); if (sc && !$('.qa-inline', sc)) { var w = document.createElement('div'); w.className = 'qa-inline'; w.appendChild(qaButton('midnight-black-twin', 'qa-primary')); w.appendChild(qaButton('contrast-white-twin', 'qa-ghost')); sc.appendChild(w); }
-    var fs = $('.features-sec'); if (fs && !$('.qa-strip', fs)) { var s = document.createElement('div'); s.className = 'qa-strip'; s.innerHTML = boxingOn() ? '<p><strong>Boxing Day sale: two covers $79 (2 singles cost $138), delivered free.</strong> 60-day fit guarantee. Ends Sun 4 Jan.</p>' : '<p><strong>Two covers, $89, delivered free.</strong> 60-day fit guarantee.</p>'; var btns = document.createElement('div'); btns.className = 'qa-strip-btns'; btns.appendChild(qaButton('midnight-black-twin', 'qa-primary')); btns.appendChild(qaButton('contrast-white-twin', 'qa-ghost')); s.appendChild(btns); fs.appendChild(s); }
+    var fs = $('.features-sec'); if (fs && !$('.qa-strip', fs)) { var s = document.createElement('div'); s.className = 'qa-strip'; s.innerHTML = boxingOn() ? '<p><strong>Boxing Day flash sale: two covers $79 (2 singles cost $138), delivered free.</strong> 60-day fit guarantee. Ends midnight Thu 31 Dec.</p>' : '<p><strong>Two covers, $89, delivered free.</strong> 60-day fit guarantee.</p>'; var btns = document.createElement('div'); btns.className = 'qa-strip-btns'; btns.appendChild(qaButton('midnight-black-twin', 'qa-primary')); btns.appendChild(qaButton('contrast-white-twin', 'qa-ghost')); s.appendChild(btns); fs.appendChild(s); }
     var cc = $('.craft-copy'); if (cc && !$('.qa-inline', cc)) { var w2 = document.createElement('div'); w2.className = 'qa-inline'; w2.appendChild(qaButton('midnight-black-twin', 'qa-primary')); cc.appendChild(w2); }
   }
 

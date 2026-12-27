@@ -1,4 +1,4 @@
-// Boxing Day sale (owner approved 26 Dec 2026). Live from deploy until midnight at the end of Sun 4 Jan 2027
+// Boxing Day sale (owner approved 26 Dec 2026). Live from deploy until midnight at the end of Thu 31 Dec 2026
 // (Sydney), then off by itself: every request checks the clock, so nothing has to be switched back.
 //
 // During the window:
@@ -8,7 +8,7 @@
 //   - a single cover ($69), the Rear Seat Cover ($109) and the after-purchase $80 add-on are unchanged
 //   - promotion codes do not stack with the Boxing Day saving (owner's floor is about $79 a Twin Set)
 // The same window and figures are written into alpine.js, cart.html and the product pages for display.
-export const BOXING_END = Date.parse('2027-01-05T00:00:00+11:00');
+export const BOXING_END = Date.parse('2027-01-01T00:00:00+11:00');
 export const BOXING_PAIR_SAVING = 10;
 export const BOXING_FRONTBACK_PRICE = 159;
 export const BOXING_NO_CODES = 'Codes can’t be combined with the Boxing Day price.';
