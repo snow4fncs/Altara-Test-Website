@@ -314,3 +314,25 @@ JOBS.push(
   { name: 'bd-both', tpl: 'plinth', params: { eb: 'Boxing Day sale · both colours', h1: 'Two covers. <span style="text-decoration:line-through;opacity:.55;font-size:.72em">$89</span> $79.', sub: 'Pre-order either colour · refundable until it ships' } },
   { name: 'bd-white', tpl: 'photo', params: { img: '/Product%20Photos/opt/twin-set-contrast-white-1200.jpg', hk: 'Contrast White<br><em>is on pre-order.</em>', h1: 'Two covers. <span style="text-decoration:line-through;opacity:.55;font-size:.72em">$89</span> $79.', sub: 'Boxing Day sale · ships early February' } },
 );
+
+// 28 Dec 2026, owner: "The strike-through price should be $139 or whatever, how much it costs, not strike-through
+// $89 and just deduct $10. Make it seem like an actual good deal ... study consumer behaviors and redo all the ads."
+// The struck figure is the TRUE price of the same covers bought singly on the site today ($69 each: $138 for two,
+// $276 for four), the same figure the product pages strike (commit 9305523) and the same anchor Dryva uses
+// ($138 struck, $109). Never a made-up number: nothing has ever been $149. The basis ("two singles") is said in
+// the artwork, and the text names the everyday $89 Twin Set. Study: ad-src/research/2026-12-28-price-anchor.md
+const S138 = '<span style="text-decoration:line-through;text-decoration-thickness:3px;opacity:.72;font-size:.78em">$138</span>';
+const S138P = S138.replace('opacity:.72', 'opacity:.9');   // on dark photos the struck price was too faint (panel)
+const S276 = '<span style="text-decoration:line-through;text-decoration-thickness:3px;opacity:.72;font-size:.78em">$276</span>';
+// Panel 28 Dec (six simulated shoppers): "two singles" was not understood by two of six; "One cover alone is $69"
+// was, and it carries the "second one is $10" logic. End date in the eyebrow lifted two shoppers. The four-cover ad
+// scored last (3.5 of 10: "don't need four", "$276, nobody pays that") and is NOT launched.
+const END = 'Boxing Day sale · ends Sunday 4 Jan';
+JOBS.push(
+  { name: 'bd138-plinth', tpl: 'plinth', params: { img: 'plinth-black.jpg', eb: END, h1: `Two covers. ${S138} $79.`, sub: 'One cover alone is $69 · ships mid-January' } },
+  { name: 'bd138-second', tpl: 'plinth', params: { img: 'plinth-black.jpg', eb: END, h1: 'One cover $69.<br>Two covers $79.', sub: 'The second cover is $10 · ships mid-January' } },
+  { name: 'bd138-four', tpl: 'studio', params: { img: 'fullcar-black.jpg', fit: '1080,30;850,10;1080,300', eb: 'Boxing Day sale · the whole car', h1: `Four covers. ${S276} $149.`, sub: '$127 less than four singles · ships mid-January' } },  // not launched (panel)
+  { name: 'bd138-mess', tpl: 'photo', params: { img: '/ad-src/batch3/temerario-ad.jpg', hk: 'Sweat. Sand. Wet dog.<br><em>Not your seats’ problem.</em>', pos: 'center 100%', sq: 'left', eb: END, h1: `Two covers. ${S138P} $79.`, sub: 'One cover alone is $69 · ships mid-January' } },
+  { name: 'bd138-white', tpl: 'photo', params: { img: '/Product%20Photos/opt/twin-set-contrast-white-1200.jpg', hk: 'Black towelling.<br><em>White piping.</em>', eb: END, h1: `Two covers. ${S138P} $79.`, sub: 'One cover alone is $69 · ships early February' } },
+  { name: 'bd138-both', tpl: 'plinth', params: { eb: 'Boxing Day sale · both colours · ends 4 Jan', h1: `Two covers. ${S138} $79.`, sub: 'One cover alone is $69 · ships from mid-January' } },
+);
